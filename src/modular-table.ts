@@ -1,3 +1,4 @@
+import {createFrameBatch} from './editor-update';
 import {studentLabelPositions} from './student-controls';
 import { createModular, neighbors, removeCell, removeLastTrack, resizeColumns, clamp, modularPalette, modularTextColor, type ModularModel, type ModularConnection } from './modular-model';
 import { mountModularRuntime } from './modular-runtime.js';
@@ -418,13 +419,13 @@ export function setupModularTables() {
   const hoverTimers=new WeakMap<Element,ReturnType<typeof setTimeout>>();
   const tableHoverTimers=new WeakMap<Element,ReturnType<typeof setTimeout>>();
   const cancelHoverClose=(el:Element)=>{clearTimeout(hoverTimers.get(el));hoverTimers.delete(el);};
-  let scrollFrame=0;
+  const menuFrames=createFrameBatch<boolean>(resets=>{positionConnector();positionCellMenus(resets.includes(true));});
   const onScroll=()=>{
     if(!connector&&!document.querySelector('.mod-cell-tools details[open],.mod-row-tools details[open],.mod-column-tools details[open],.mod-preview-tools details[open],.mod-badge-align-menu[open]'))return;
-    if(!scrollFrame)scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;positionConnector();positionCellMenus(false);});
+    menuFrames.add(false);
   };
-  window.addEventListener('scroll',onScroll,{capture:true,passive:true});window.addEventListener('resize',()=>{positionConnector();positionCellMenus(true);});
-  document.addEventListener('toggle',event=>{const menu=event.target as HTMLDetailsElement;if(menu.matches?.('.mod-cell-tools details,.mod-row-tools details,.mod-column-tools details,.mod-preview-tools details,.mod-badge-align-menu')){if(!menu.open)menuPositions.delete(menu);positionCellMenus();}},true);
+  window.addEventListener('scroll',onScroll,{capture:true,passive:true});window.addEventListener('resize',()=>menuFrames.add(true));
+  document.addEventListener('toggle',event=>{const menu=event.target as HTMLDetailsElement;if(menu.matches?.('.mod-cell-tools details,.mod-row-tools details,.mod-column-tools details,.mod-preview-tools details,.mod-badge-align-menu')){if(!menu.open)menuPositions.delete(menu);menuFrames.add(false);}},true);
   document.addEventListener('pointerover',event=>{
     const target=event.target as HTMLElement;
     const hoveredTable=target.closest?.<HTMLElement>('.modular-table');
@@ -615,7 +616,7 @@ export function setupModularTables() {
   });
   document.addEventListener('input',event=>{
     const target=event.target as HTMLInputElement,block=target.closest<HTMLElement>('.modular-table');if(!block||!models.has(block))return;
-    if(handleBadgeInput(target,block,badgeHost)){positionCellMenus();return;}
+    if(handleBadgeInput(target,block,badgeHost)){menuFrames.add(false);return;}
     const m=sync(block);
     if(target.hasAttribute('data-mod-prompt-label')){
       const cell=target.closest<HTMLElement>('.mod-cell')!,value=m.cells[cell.dataset.cell!];
@@ -722,7 +723,7 @@ export function compactModularState(root:HTMLElement) {
   // Focus isolation is live editor chrome, never project data or undo state.
   for(const page of [root,...root.querySelectorAll<HTMLElement>('.mod-overflow-page-locked')])if(page.classList.contains('mod-overflow-page-locked')){if(page.dataset.modOverflowWasInert!=='true')page.removeAttribute('inert');delete page.dataset.modOverflowWasInert;page.classList.remove('mod-overflow-page-locked');}
   root.querySelectorAll('.mod-overflow-editor').forEach(editor=>editor.remove());
-  root.querySelectorAll<HTMLElement>('.modular-table').forEach(block=>{
+  [...(root.matches('.modular-table')?[root]:[]),...root.querySelectorAll<HTMLElement>('.modular-table')].forEach(block=>{
     if(block.dataset.modPending){block.remove();return;}
     try {
       const model=JSON.parse(block.dataset.modular!);

@@ -1,3 +1,4 @@
+import {createFrameBatch} from './editor-update';
 import {readPinSettings,pinColors,pinGlowColors} from './menu-pin-settings';
 // Selection lives outside the authored DOM: no classes/attributes enter history,
 // project snapshots or the published page.
@@ -9,10 +10,10 @@ export function setupToolbarSelection() {
   document.head.append(style,dismissedStyle);
   let selected: HTMLElement | null = null;
   let pinTimer:ReturnType<typeof setTimeout>|undefined;
-  let fade:Animation|undefined;
+  const glowStyle=document.createElement('style');document.head.append(glowStyle);
   let expired:HTMLElement|null=null;
   const timedStyle=document.createElement('style');document.head.append(timedStyle);
-  const resetTimer=()=>{clearTimeout(pinTimer);fade?.cancel();fade=undefined;};
+  const resetTimer=()=>{clearTimeout(pinTimer);glowStyle.textContent='';};
   const settingsChanged=()=>{resetTimer();clear();expired=null;timedStyle.textContent='';};
   window.addEventListener('builder-menu-timing',settingsChanged);
   let selectedTools=':scope > .block-toolbar';
@@ -59,7 +60,7 @@ export function setupToolbarSelection() {
       const block=target.closest<HTMLElement>('.lms-element');
       if(block){const context=contextFor(target,block);if(block!==selected||context!==':scope > .block-toolbar')next=block.querySelector<HTMLElement>(context);}
     }
-    if(next!==hoveredTools){hoveredTools=next;render();}
+    if(next!==hoveredTools){hoveredTools=next;renders.add(true);}
   };
   const dragging = () => document.body.classList.contains('is-dragging') || window.isLmsDragging;
   const render = () => {
@@ -81,7 +82,7 @@ export function setupToolbarSelection() {
     for (let count = parts.length; count > 0; count--, node = node.parentElement!) {
       if (node.matches('.lms-element')) layers.push('#canvas-container-outer > ' + parts.slice(0, count).join(' > '));
     }
-    style.textContent = `
+    const nextStyle = `
       body:not(.is-dragging) #canvas-container-outer :is(.block-toolbar,.mod-cell-tools,.mod-row-tools,.mod-column-tools,.mod-center-tools,.finish-tools) {
         opacity:0!important; pointer-events:none!important;
       }
@@ -91,6 +92,7 @@ export function setupToolbarSelection() {
       body:not(.is-dragging) ${path} details:not([open]) > :not(summary) {pointer-events:none!important}
       ${layers.map(s => `body:not(.is-dragging) ${s}`).join(',')} {z-index:60}
     `;
+    if(style.textContent!==nextStyle)style.textContent=nextStyle;
   };
   const click = (event: MouseEvent) => {
     if (!(event.target instanceof Element) || dragging() || performance.now() < ignoreClickUntil) return;
@@ -125,12 +127,17 @@ export function setupToolbarSelection() {
       const config=secondary?settings.secondary:settings.primary;
       const original=getComputedStyle(surface);
       const glow=pinGlowColors[pinColors.indexOf(config.color)]||pinGlowColors[1];
-      // Keep the original menu shadow and fade both visual cues on one clock.
-      const shadow=original.boxShadow==='none'?'':`, ${original.boxShadow}`;
-      fade=surface.animate([
-        {backgroundColor:config.color,boxShadow:`0 0 0 2px ${glow}99, 0 0 22px 6px ${glow}aa${shadow}`},
-        {backgroundColor:original.backgroundColor,boxShadow:`0 0 0 2px ${glow}00, 0 0 22px 6px ${glow}00${shadow}`}
-      ],{duration:config.duration,easing:'linear'});
+      const surfacePath=pathFor(surface);
+      // A separate composited layer keeps blur/shadow static; only opacity animates.
+      // Rules live in the document head, never inside saved/exported content.
+      glowStyle.textContent=`
+        @keyframes builder-pin-fade {from{opacity:1}to{opacity:0}}
+        ${surfacePath}{${original.position==='static'?'position:relative!important;':''}}
+        ${surfacePath}::after{content:"";position:absolute;inset:0;border-radius:inherit;
+          pointer-events:none!important;background:${config.color}88;
+          box-shadow:0 0 0 2px ${glow}99,0 0 22px 6px ${glow}aa;
+          animation:builder-pin-fade ${config.duration}ms linear forwards;will-change:opacity;}
+      `;
       pinTimer=setTimeout(()=>{
         if(selected!==block)return;
         const owner=secondary||block;
@@ -151,7 +158,14 @@ export function setupToolbarSelection() {
   const key = (event: KeyboardEvent) => { if (event.key === 'Escape') {clear();const focused=document.activeElement;if(focused instanceof HTMLElement&&focused.closest('.flow-block > .block-toolbar')){dismissedFlow=focused.closest<HTMLElement>('.flow-block');focused.blur();renderDismissed();}} };
   const dragStart = () => { ignoreClickUntil = Infinity; clear(); };
   const dragEnd = () => { ignoreClickUntil = performance.now() + 150; };
-  const observer = new MutationObserver(()=>{if((window as any).lmsSwitchingWorkspace)return;render();renderDismissed();});
+  const renders=createFrameBatch<boolean>(()=>{render();renderDismissed();});
+  const observer = new MutationObserver(records=>{
+    if((window as any).lmsSwitchingWorkspace||(!selected&&!dismissedFlow))return;
+    // Text changes in unrelated blocks cannot move the selected DOM path.
+    const relevant=records.some(r=>[selected,dismissedFlow].some(node=>node&&
+      (node.contains(r.target)||r.target.contains(node)||!node.isConnected)));
+    if(relevant)renders.add(true);
+  });
   observer.observe(canvas, {childList:true,subtree:true});
   const bodyObserver = new MutationObserver(() => {
     if (dragging()) dragStart();
@@ -166,7 +180,7 @@ export function setupToolbarSelection() {
   document.addEventListener('dragstart', dragStart, true);
   document.addEventListener('dragend', dragEnd, true);
   return () => {
-    resetTimer();timedStyle.remove();window.removeEventListener('builder-menu-timing',settingsChanged);observer.disconnect(); bodyObserver.disconnect(); style.remove();dismissedStyle.remove();
+    renders.cancel();resetTimer();glowStyle.remove();timedStyle.remove();window.removeEventListener('builder-menu-timing',settingsChanged);observer.disconnect(); bodyObserver.disconnect(); style.remove();dismissedStyle.remove();
     document.removeEventListener('click', click, true);
     document.removeEventListener('pointerdown',pointerDown,true);
     document.removeEventListener('pointerover',pointerOver,true);

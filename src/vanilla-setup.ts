@@ -1,3 +1,4 @@
+import {createFrameBatch} from './editor-update';
 import {setupDocumentImport} from './document-import';
 import {insertReferences,setupReferenceGroups} from './reference-groups';
 import {setupFlipcardImages} from './flipcard-image';
@@ -396,23 +397,26 @@ export function setupVanillaGlobals() {
         return !!el.closest('.mod-cell-tools, .mod-row-tools, .mod-column-tools, .mod-center-tools, .mod-preview, .mod-text-box-preview, .mod-overflow-surface, .sortable-ghost, .layout-intent-indicator, .lms-drag-origin');
     };
 
+    const controlUpdates=createFrameBatch<HTMLElement>(scopes=>{
+        const connected=scopes.filter(scope=>scope.isConnected);
+        for(const scope of connected){
+            if(connected.some(other=>other!==scope&&other.contains(scope)))continue;
+            ensureDuplicateButtons(scope);
+            setupImageControls(scope);
+            normalizeCanvaEmbeds(scope);
+            setupMediaEmbeds(scope,true);
+        }
+    });
     const canvasObserver = new MutationObserver((records) => {
         if ((window as any).lmsSwitchingWorkspace) return;
         const meaningful = records.filter(r => !isTransientEditorTarget(r.target));
-        if (meaningful.length === 0) return;
-        const needsControlInit = meaningful.some(r =>
-            r.type === 'childList' ||
-            (r.type === 'attributes' && (r.attributeName === 'src' || r.attributeName === 'href'))
-        );
-        if (needsControlInit) {
-            ensureDuplicateButtons();
-            setupImageControls();
-            normalizeCanvaEmbeds(document.getElementById('canvas')!);
-            setupMediaEmbeds(document.getElementById('canvas') || document, true);
-            canvasObserver.takeRecords();
+        if (!meaningful.length) return;
+        for(const record of meaningful){
+            if(record.type==='childList'&&!Array.from(record.addedNodes).some(n=>n instanceof Element))continue;
+            if(record.type!=='childList'&&!(record.type==='attributes'&&['src','href'].includes(record.attributeName||'')))continue;
+            const target=record.target instanceof HTMLElement?record.target:record.target.parentElement;
+            if(target)controlUpdates.add(target.closest<HTMLElement>('.lms-element')||target);
         }
-        // Skip observer triggers during history navigation or sorting etc. if we can,
-        // but saveHistoryState already skips if isHistoryAction is true.
         window.saveHistoryState();
     });
 

@@ -1,3 +1,4 @@
+import {scopedElements} from './editor-update';
 // Read the authored dimensions, never try to inspect a cross-origin Canva frame.
 export function canvaDimensions(input:string){
   const doc=new DOMParser().parseFromString(input,'text/html'),frame=doc.querySelector('iframe');
@@ -20,7 +21,7 @@ export function canvaDimensions(input:string){
 function style(el:HTMLElement,key:string,value:string){if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value);}
 export function normalizeCanvaEmbeds(root:ParentNode|null){
   if(!root)return;
-  root.querySelectorAll<HTMLElement>('[data-type="embed_canva"]').forEach(block=>{
+  scopedElements<HTMLElement>(root,'[data-type="embed_canva"]').forEach(block=>{
     const hint=block.querySelector('.embed-placeholder p');
     const message='Pega el código completo de incrustación de Canva para conservar su proporción. Si pegas solo la URL, se usará el formato 16:9.';
     if(hint&&hint.textContent!==message)hint.textContent=message;

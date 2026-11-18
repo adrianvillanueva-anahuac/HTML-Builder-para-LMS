@@ -1,0 +1,20 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Verificación de rendimiento del editor</title><style>body{font:16px Arial;margin:30px}pre{white-space:pre-wrap}button{padding:12px}</style><h1>Actualización incremental del Builder</h1><button id="run">Verificar 150 elementos</button><pre id="results">Listo</pre><div id="sample" hidden></div><script type="module">
+import source from './src/ejemplo-contenido.html?raw';
+import {createSnapshotCache} from './src/editor-update';
+import {compactModularState} from './src/modular-table';
+const root=document.querySelector('#sample');
+function clean(clone){clone.querySelectorAll('.sortable-ghost,.layout-intent-indicator,#empty-state,.lms-drag-origin').forEach(n=>n.remove());[clone,...clone.querySelectorAll('*')].forEach(n=>{n.removeAttribute('contenteditable');n.removeAttribute('data-sortable-active');n.classList.remove('selected-img','drag-over','is-dragging','drag-item','ghost-element','sortable-chosen');});compactModularState(clone);}
+document.querySelector('#run').onclick=()=>{
+ let cleaned=0;const checks=[];root.innerHTML='<div id="canvas"><div class="lms-element"><div class="lms-dropzone bg-white">'+Array.from({length:150},(_,i)=>`<section class="lms-element" data-id="${i}"><div class="block-toolbar"><button>Duplicar</button></div><p contenteditable="true">Texto ${i} &amp; más</p></section>`).join('')+'</div></div></div>';
+ const cache=createSnapshotCache(root,node=>{if(node.matches('section'))cleaned++;clean(node);});
+ const full=()=>{const clone=root.cloneNode(true);clean(clone);return clone.innerHTML;};
+ let start=performance.now();const first=cache.html();const initial=performance.now()-start;checks.push(['Primera copia idéntica a la copia completa',first===full()]);
+ cleaned=0;root.querySelector('[data-id="70"] p').textContent='Nuevo texto';start=performance.now();const changed=cache.html();const elapsed=performance.now()-start;checks.push(['Guardar inmediatamente incluye el último cambio',changed===full()]);checks.push(['Solo se vuelve a copiar 1 de 150 bloques',cleaned===1]);
+ cleaned=0;cache.html();checks.push(['Sin cambios: ninguna copia de bloques',cleaned===0]);
+ const zone=root.querySelector('.lms-dropzone');zone.prepend(zone.lastElementChild);checks.push(['Reordenar conserva orden y contenido',cache.html()===full()]);
+ root.querySelector('[data-id="1"]').remove();checks.push(['Eliminar no deja contenido en caché',cache.html()===full()]);
+ root.querySelector('[data-id="2"]').style.color='red';checks.push(['Cambiar color se conserva',cache.html()===full()]);
+ zone.innerHTML='<section class="lms-element"><p>Restaurado con deshacer</p></section>';checks.push(['Reemplazar contenido invalida la copia anterior',cache.html()===full()]);root.innerHTML=source;checks.push(['Template completo: tablas, figuras y ejercicio idénticos',cache.html()===full()]);root.querySelector('.editable-text').textContent='Cambio en template real';checks.push(['Editar el template completo conserva el resto',cache.html()===full()]);cache.destroy();
+ document.querySelector('#results').textContent=checks.map(([name,ok])=>(ok?'PASS':'FAIL')+' '+name).join('\n')+`\n\nPrimera copia: ${initial.toFixed(2)} ms\nEdición de un bloque: ${elapsed.toFixed(2)} ms`;
+};
+</script></html>

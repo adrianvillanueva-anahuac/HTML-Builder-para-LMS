@@ -1,3 +1,4 @@
+import {scopedElements} from './editor-update';
 import {clamp,normalizeCrop,resizeCrop,cropForAspect,imageAdjustments,imageTextLayout,transformImageText,imageFilter,imageRotationLayout,rotatedImageFrame,type CropRect,type ImageTextLayout} from './image-model';
 import './image-controls.css';
 
@@ -169,7 +170,7 @@ function beginCrop(block:HTMLElement){
 let installed=false;
 const loaded=new WeakSet<HTMLImageElement>();
 export function setupImageControls(root:ParentNode=document){
-  root.querySelectorAll<HTMLElement>(selector).forEach(block=>{
+  scopedElements<HTMLElement>(root,selector).forEach(block=>{
     const img=picture(block);if(!img)return;
     let frame=frameOf(block);
     if(!frame&&block.dataset.type==='profesor_img'){

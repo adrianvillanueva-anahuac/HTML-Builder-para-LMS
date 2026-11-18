@@ -1,3 +1,4 @@
+import {scopedElements} from './editor-update';
 import {compactModularState} from './modular-table';
 import {getBlockToolbar} from './templates';
 import {normalizeElementSpacing,setElementSpacing} from './element-spacing';
@@ -16,10 +17,10 @@ export function upgradeTabParagraphs(root:ParentNode=document) {
   });
 }
 
-export function ensureDuplicateButtons() {
-  upgradeTabParagraphs();
-  const canvas=document.getElementById('canvas-container-outer');if(canvas)normalizeElementSpacing(canvas);
-  document.querySelectorAll<HTMLElement>('#canvas .block-toolbar').forEach(toolbar=>{
+export function ensureDuplicateButtons(root:ParentNode=document) {
+  upgradeTabParagraphs(root);
+  const canvas=root instanceof HTMLElement?root:document.getElementById('canvas-container-outer');if(canvas)normalizeElementSpacing(canvas);
+  scopedElements<HTMLElement>(root,'#canvas .block-toolbar').forEach(toolbar=>{
     if(toolbar.querySelector('[data-duplicate-element]'))return;
     const handle=toolbar.querySelector('.drag-handle');
     if(!handle)return;

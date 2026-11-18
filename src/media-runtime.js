@@ -3,7 +3,7 @@
 export function setupMediaEmbeds(root = document, editor = false) {
   const state = setupMediaEmbeds.state || (setupMediaEmbeds.state = new WeakMap());
   const set = (el, key, value) => { if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key, value); };
-  root.querySelectorAll('[data-type^="embed_"]').forEach(block => {
+  [...(root instanceof Element&&root.matches('[data-type^="embed_"]')?[root]:[]),...root.querySelectorAll('[data-type^="embed_"]')].forEach(block => {
     const frame = block.querySelector('.embed-result iframe');
     if (!frame) return;
     const result = block.querySelector('.embed-result');

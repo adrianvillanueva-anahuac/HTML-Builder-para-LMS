@@ -1,3 +1,4 @@
+import {createSnapshotCache} from './editor-update';
 import {MenuPinSettings} from './menu-pin-settings';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -107,21 +108,29 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     return () => window.clearTimeout(timeout);
   }, [notice.sequence, message, busy]);
   const outer = () => document.getElementById('canvas-container-outer')!;
-  function snapshot(el:HTMLElement=outer()): Pick<Workspace,'html'|'bg'|'style'|'bgColor'|'bgMargin'> {
-    ensureMediaChecklistIds(el);
-    const clone = el.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll('.sortable-ghost,.layout-intent-indicator,#empty-state').forEach(n => n.remove());
-    clone.querySelectorAll('*').forEach(n => {
-      n.removeAttribute('contenteditable'); n.removeAttribute('data-sortable-active');
+  const snapshotCache=useRef<{root:HTMLElement;cache:ReturnType<typeof createSnapshotCache>}|null>(null);
+  useEffect(()=>()=>{snapshotCache.current?.cache.destroy();snapshotCache.current=null;},[]);
+  function cleanSnapshot(clone:HTMLElement){
+    clone.querySelectorAll('.sortable-ghost,.layout-intent-indicator,#empty-state,.lms-drag-origin').forEach(n=>n.remove());
+    [clone,...clone.querySelectorAll('*')].forEach(n=>{
+      n.removeAttribute('contenteditable');n.removeAttribute('data-sortable-active');
       n.classList.remove('selected-img','drag-over','is-dragging','drag-item','ghost-element','sortable-chosen');
     });
-    clone.querySelectorAll<HTMLElement>('.parallax-layer').forEach(n => n.style.removeProperty('transform'));
-    const placeholder = clone.querySelector<HTMLElement>('#canvas-placeholder');
-    placeholder?.removeAttribute('style');
-    clone.querySelectorAll('.lms-drag-origin').forEach(el => el.remove());
+    [clone,...clone.querySelectorAll<HTMLElement>('.parallax-layer')].forEach(n=>{if(n.matches('.parallax-layer'))n.style.removeProperty('transform');});
+    if(clone.id==='canvas-placeholder')clone.removeAttribute('style');
+    clone.querySelector('#canvas-placeholder')?.removeAttribute('style');
     compactModularState(clone);
-    return { html: clone.innerHTML, bg: el.dataset.bg || 'blanco', style: el.style.cssText, bgColor:el.dataset.bgColor, bgMargin:el.dataset.bgMargin };
   }
+  function snapshot(el:HTMLElement=outer()): Pick<Workspace,'html'|'bg'|'style'|'bgColor'|'bgMargin'> {
+    ensureMediaChecklistIds(el);
+    let html:string;
+    if(el===outer()){
+      if(snapshotCache.current?.root!==el){snapshotCache.current?.cache.destroy();snapshotCache.current={root:el,cache:createSnapshotCache(el,cleanSnapshot)};}
+      html=snapshotCache.current.cache.html();
+    }else{const clone=el.cloneNode(true) as HTMLElement;cleanSnapshot(clone);html=clone.innerHTML;}
+    return {html,bg:el.dataset.bg||'blanco',style:el.style.cssText,bgColor:el.dataset.bgColor,bgMargin:el.dataset.bgMargin};
+  }
+
   function capture() {
     const p = current.current;
     if (!p) return null;
