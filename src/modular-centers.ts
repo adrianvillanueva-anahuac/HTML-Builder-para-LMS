@@ -8,10 +8,15 @@ export function updateCenter(node:HTMLElement,value:CenterShape) {
   node.dataset.size=String(value.size);
   node.dataset.front=String(value.front);
   const visual=node.querySelector<HTMLElement>('.mod-center-visual')!;
-  if(!visual.querySelector('.mod-center-text'))visual.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"></svg><div class="mod-center-text editable-text" title="Doble clic para editar texto"></div>';
+  if(!visual.querySelector('.mod-center-text'))visual.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"></svg><div class="mod-center-text editable-text" title="Clic para editar texto; Enter para añadir una línea"></div>';
   visual.querySelector('svg')!.innerHTML=shapes[value.shape]||shapes.triangle;
   visual.style.color=modularTextColor(value.color);
-  visual.querySelector('svg')!.style.fill=value.color;
+  const svg=visual.querySelector('svg')!;
+  svg.style.fill=value.color;
+  svg.style.stroke=value.strokeColor||'#5d428c';
+  svg.style.strokeWidth=String(Math.max(0,Math.min(8,value.strokeWidth||0)));
+  svg.style.overflow='visible';
+  svg.firstElementChild?.setAttribute('vector-effect','non-scaling-stroke');
   const text=visual.querySelector<HTMLElement>('.mod-center-text')!;
   if(text.contentEditable!=='true'){
     if(value.html!==undefined)text.innerHTML=value.html;
@@ -38,6 +43,7 @@ export function renderCenters(grid:Element,model:ModularModel) {
       node.innerHTML=`<div class="mod-center-visual"></div><div class="mod-center-tools mod-preview-tools mod-tools mod-editor">
         ${menu('category','Figura',Object.entries(centerShapes).map(([v,label])=>`<button data-center-shape="${v}" title="${label}" aria-label="${label}">${label}</button>`).join(''))}
         ${menu('format_color_fill','Color de figura',`<div class="mod-palette">${modularPalette.map(c=>`<button data-center-color="${c.value}" title="${c.name}" aria-label="${c.name}" style="background:${c.value};border:1px solid #aaa"></button>`).join('')}</div>`)}
+        ${menu('border_color','Borde de figura',`<label>Grosor <output>${value.strokeWidth||0} px</output><input data-center-stroke-width aria-label="Grosor del borde de figura" type="range" min="0" max="8" step="1" value="${value.strokeWidth||0}"></label><div class="mod-palette">${modularPalette.map(c=>`<button data-center-stroke-color="${c.value}" title="Borde ${c.name}" aria-label="Borde ${c.name}" style="background:${c.value};border:1px solid #aaa"></button>`).join('')}</div>`)}
         ${menu('layers','Posición',`<button data-center-layer="front" title="Delante" aria-label="Delante">${icon('flip_to_front')}</button><button data-center-layer="back" title="Detrás" aria-label="Detrás">${icon('flip_to_back')}</button>`)}
         ${menu('photo_size_select_small','Tamaño',`<label>Tamaño <output>${value.size} px</output><input data-center-size aria-label="Tamaño de figura" type="range" min="24" max="240" value="${value.size}"></label>`)}
         <button data-center-delete title="Eliminar figura" aria-label="Eliminar figura">${icon('delete')}</button></div>`;

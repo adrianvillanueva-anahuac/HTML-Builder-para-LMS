@@ -499,10 +499,11 @@ export function setupModularTables() {
         m.centers??={};m.centers[key]={shape,color:'#ff5900',size:80,front:true,text:''};render(block);save();return;
       }
       const value=m.centers?.[key];if(!value)return;
-      const control=target.closest<HTMLElement>('[data-center-color],[data-center-shape],[data-center-layer],[data-center-delete]');
+      const control=target.closest<HTMLElement>('[data-center-stroke-color],[data-center-color],[data-center-shape],[data-center-layer],[data-center-delete]');
       if(control){
         if(control.hasAttribute('data-center-delete')){delete m.centers![key];render(block);save();return;}
         if(control.dataset.centerColor)value.color=control.dataset.centerColor;
+        if(control.dataset.centerStrokeColor)value.strokeColor=control.dataset.centerStrokeColor;
         if(control.dataset.centerShape)value.shape=control.dataset.centerShape as CenterShape['shape'];
         if(control.dataset.centerLayer)value.front=control.dataset.centerLayer==='front';
         updateCenter(center,value);persist(block);runtimes.get(block)?.update();save();
@@ -624,9 +625,10 @@ export function setupModularTables() {
     }
 
     const center=target.closest<HTMLElement>('.mod-center');
-    if(center&&target.hasAttribute('data-center-size')){
+    if(center&&(target.hasAttribute('data-center-size')||target.hasAttribute('data-center-stroke-width'))){
       const value=m.centers?.[center.dataset.center!];if(!value)return;
       if(target.hasAttribute('data-center-size')){value.size=clamp(Number(target.value),24,240);target.closest('label')!.querySelector('output')!.textContent=value.size+' px';}
+      if(target.hasAttribute('data-center-stroke-width')){value.strokeWidth=clamp(Number(target.value),0,8);target.closest('label')!.querySelector('output')!.textContent=value.strokeWidth+' px';}
       updateCenter(center,value);persist(block);runtimes.get(block)?.update();return;
     }
     if(target.hasAttribute('data-mod-stroke-width')){m.stroke={width:clamp(Number(target.value),0,8),color:m.stroke?.color||'#5d428c'};target.closest('label')!.querySelector('output')!.textContent=m.stroke.width+' px';layout(block);}

@@ -222,7 +222,7 @@ export default function App() {
     const fetchTitleBgs = async () => {
         const localDefault = {
             name: 'Fondo naranja escolar',
-            url: `${LOCAL_IMAGES_URL}/titulos/Fondo_naranja_escolar.png`
+            url: 'https://raw.githubusercontent.com/adrianvillanueva-anahuac/HTML-Builder-para-LMS/main/public/imagenes/titulos/Fondo_naranja_escolar.png'
         };
         let githubTitleBgs: {name: string, url: string}[] = [];
 

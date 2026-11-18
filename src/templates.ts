@@ -2,10 +2,10 @@ import {tableStyleButtonsHTML} from './table-style-controls';
 import {tabsStyleButtonHTML} from './tabs-style-controls';
 import {flowBlockControlsHTML} from './flow-block-controls';
 // URL absoluta de los recursos que deben seguir funcionando en el HTML exportado.
-import {REPO_REQ_IMAGES_BASE} from './published-resources';
+import {REPO_REQ_IMAGES_BASE, REPO_TITULOS_BASE} from './published-resources';
 import {escapeHtml, sanitizeHref} from './html-sanitize';
 const GITHUB_REQ_IMAGES_URL = REPO_REQ_IMAGES_BASE;
-const DEFAULT_TITLE_IMAGE_URL = `${import.meta.env.BASE_URL}imagenes/titulos/Fondo_naranja_escolar.png`;
+const DEFAULT_TITLE_IMAGE_URL = `${REPO_TITULOS_BASE}Fondo_naranja_escolar.png`;
 
 
 // Plantillas y bloques HTML en crudo

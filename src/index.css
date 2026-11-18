@@ -766,3 +766,10 @@ details[open] summary ~ * { animation: fadeIn 0.3s ease-in-out; }
 .lms-tour-example{border-left:3px solid #ff5900;background:#fff7ed;border-radius:0 8px 8px 0;padding:9px 12px;margin:10px 0 14px;color:#374151;font-size:13px;line-height:1.5}
 .lms-tour-example>strong{display:block;color:#9a3412;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .lms-shepherd-theme .lms-tour-example p{margin:4px 0 0}
+.menu-pin-settings{border-top:1px solid #e8e2ef;padding:10px;max-width:320px;font-size:13px}
+.menu-pin-settings summary{cursor:pointer;font-weight:600;color:#5d428c}
+.menu-pin-settings label{display:block;margin:8px 0}
+.menu-pin-settings input[type=range]{display:block;width:100%}
+.menu-pin-settings p{font-size:12px;color:#64748b;margin:8px 0}
+.menu-pin-settings fieldset{padding:8px 0;border:0}.menu-pin-settings fieldset:disabled{opacity:.5}
+.project-menu{max-height:calc(100dvh - 70px);overflow-y:auto}

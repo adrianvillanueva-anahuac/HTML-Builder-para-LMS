@@ -1,0 +1,17 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Prueba de menús temporizados</title><style>.block-toolbar{background:white;padding:12px;border:1px solid #aaa}.lms-element{padding:30px;background:#eee;margin:30px}body{font:16px Arial}button{padding:8px}</style><button id="run">Verificar temporizadores</button><pre id="result">Listo</pre><div id="canvas-container-outer"><section class="lms-element"><div class="block-toolbar"><div><button>Duplicar</button><details><summary>Color</summary><div>Opciones secundarias</div></details></div></div><p>Contenido de prueba</p></section></div><script type="module">
+import {setupToolbarSelection} from './src/toolbar-selection';
+setupToolbarSelection();
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+document.querySelector('#run').onclick=async()=>{
+ const old=localStorage.getItem('builder-menu-timing');const checks=[];
+ const config={enabled:true,primary:{duration:500,color:'#e9e2f2'},secondary:{duration:1000,color:'#f7e6da'}};
+ localStorage.setItem('builder-menu-timing',JSON.stringify(config));window.dispatchEvent(new Event('builder-menu-timing'));
+ const block=document.querySelector('.lms-element'),bar=document.querySelector('.block-toolbar'),summary=document.querySelector('summary'),menu=document.querySelector('details');
+ block.querySelector('p').click();await wait(80);checks.push(['Principal visible al fijar',getComputedStyle(bar).opacity==='1']);await wait(520);checks.push(['Principal oculto después de 500 ms',getComputedStyle(bar).visibility==='hidden']);
+ block.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));checks.push(['Rollover recuperado al volver',getComputedStyle(bar).visibility!=='hidden']);
+ summary.click();await wait(600);checks.push(['Secundario conserva su tiempo independiente',menu.open]);await wait(500);checks.push(['Secundario se cierra al vencer',!menu.open]);
+ localStorage.setItem('builder-menu-timing',JSON.stringify({...config,enabled:false}));window.dispatchEvent(new Event('builder-menu-timing'));block.querySelector('p').click();await wait(600);checks.push(['Desactivado conserva fijación habitual',getComputedStyle(bar).visibility!=='hidden']);
+ if(old===null)localStorage.removeItem('builder-menu-timing');else localStorage.setItem('builder-menu-timing',old);window.dispatchEvent(new Event('builder-menu-timing'));
+ document.querySelector('#result').textContent=checks.map(([name,ok])=>(ok?'PASS':'FAIL')+' '+name).join('\n');
+};
+</script></html>

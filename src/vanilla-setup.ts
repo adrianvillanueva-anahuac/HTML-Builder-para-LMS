@@ -142,6 +142,14 @@ const normalizeExistingTitleImage = (element: HTMLElement) => {
     const surface = element.querySelector('.title-image-surface') as HTMLElement | null;
     const title = element.querySelector('.title-image-text') as HTMLElement | null;
     if (!surface || !title) return;
+    // Repair the bundled sample's old server-relative URL when reopening projects.
+    const storedBackground = surface.dataset.backgroundUrl || surface.style.backgroundImage.replace(/^url\(["']?|["']?\)$/g, '');
+    if (/^(?:\.?\.?\/)?imagenes\/titulos\/Fondo_naranja_escolar\.png$/.test(storedBackground)) {
+        const portableBackground = `${REPO_TITULOS_BASE}Fondo_naranja_escolar.png`;
+        surface.dataset.backgroundUrl = portableBackground;
+        surface.style.backgroundImage = `url("${portableBackground}")`;
+    }
+
 
     if (!element.querySelector('.title-image-height-control')) {
         const currentToolbar = element.querySelector(':scope > .block-toolbar');
@@ -2243,6 +2251,7 @@ export function setupVanillaGlobals() {
         <button type="button" class="w-5 h-5 rounded-full bg-[#5d428c] border border-transparent hover:ring-2 ring-offset-1 ring-[#5d428c] mx-0.5 my-auto relative z-10" onclick="window.currentInlineIcon && window.changeInlineIconColor(window.currentInlineIcon, 'text-anahuac-purple')" title="Morado"></button>
         <button type="button" class="w-5 h-5 rounded-full bg-[#646464] border border-transparent hover:ring-2 ring-offset-1 ring-[#646464] mx-0.5 my-auto relative z-10" onclick="window.currentInlineIcon && window.changeInlineIconColor(window.currentInlineIcon, 'text-gray-600')" title="Gris"></button>
         <button type="button" class="w-5 h-5 rounded-full bg-[#9ca3af] border border-transparent hover:ring-2 ring-offset-1 ring-[#9ca3af] mx-0.5 my-auto relative z-10" onclick="window.currentInlineIcon && window.changeInlineIconColor(window.currentInlineIcon, 'text-gray-400')" title="Gris Claro"></button>
+        <button type="button" class="w-5 h-5 rounded-full bg-white border border-gray-300 hover:ring-2 ring-offset-1 ring-[#9ca3af] mx-0.5 my-auto relative z-10" onclick="window.currentInlineIcon && window.changeInlineIconColor(window.currentInlineIcon, 'text-white')" title="Blanco"></button>
         <div class="w-px h-4 bg-gray-200 mx-1 my-auto alignment-separator relative z-10"></div>
         <button type="button" class="alignment-btn text-gray-400 hover:text-anahuac-orange p-1 rounded hover:bg-orange-50 transition-colors flex items-center justify-center relative z-10" onclick="window.currentInlineIcon && window.alignInlineIcon(window.currentInlineIcon, 'left')" title="Alinear a la izquierda"><span class="material-symbols-outlined text-[16px] pointer-events-none">format_align_left</span></button>
         <button type="button" class="alignment-btn text-gray-400 hover:text-anahuac-orange p-1 rounded hover:bg-orange-50 transition-colors flex items-center justify-center relative z-10" onclick="window.currentInlineIcon && window.alignInlineIcon(window.currentInlineIcon, 'center')" title="Centrar"><span class="material-symbols-outlined text-[16px] pointer-events-none">format_align_center</span></button>
@@ -2334,20 +2343,24 @@ export function setupVanillaGlobals() {
     };
     
     window.changeInlineIconColor = function(icon: HTMLElement, colorClass: string) {
-        icon.classList.remove('text-anahuac-orange', 'text-anahuac-purple', 'text-gray-600', 'text-gray-400', 'text-gray-500');
+        window.saveHistoryState?.(true);
+        icon.classList.remove('text-anahuac-orange', 'text-anahuac-purple', 'text-gray-600', 'text-gray-400', 'text-gray-500', 'text-white');
         icon.classList.add(colorClass);
         // Force inline color mapping to bypass any specificity issues
         const colorMap: Record<string, string> = {
             'text-anahuac-orange': '#ff5900',
             'text-anahuac-purple': '#5d428c',
             'text-gray-600': '#646464',
-            'text-gray-400': '#9ca3af'
+            'text-gray-400': '#9ca3af',
+            'text-white': '#ffffff'
         };
         if (colorMap[colorClass]) {
             icon.style.color = colorMap[colorClass];
         } else {
             icon.style.color = '';
         }
+        icon.dispatchEvent(new Event('input', {bubbles:true}));
+        window.saveHistoryState?.(true);
     };
 
     window.toggleInlineIconVisibility = function(icon: HTMLElement) {
@@ -2645,7 +2658,8 @@ export function setupVanillaGlobals() {
                 'text-anahuac-orange': '#ff5900',
                 'text-anahuac-purple': '#5d428c',
                 'text-gray-600': '#646464',
-                'text-gray-400': '#9ca3af'
+                'text-gray-400': '#9ca3af',
+                'text-white': '#ffffff'
             };
             if (colorMap[colorClass]) {
                 icon.style.color = colorMap[colorClass];

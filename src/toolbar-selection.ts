@@ -1,3 +1,4 @@
+import {readPinSettings,pinColors,pinGlowColors} from './menu-pin-settings';
 // Selection lives outside the authored DOM: no classes/attributes enter history,
 // project snapshots or the published page.
 export function setupToolbarSelection() {
@@ -7,11 +8,18 @@ export function setupToolbarSelection() {
   const dismissedStyle = document.createElement('style');
   document.head.append(style,dismissedStyle);
   let selected: HTMLElement | null = null;
+  let pinTimer:ReturnType<typeof setTimeout>|undefined;
+  let fade:Animation|undefined;
+  let expired:HTMLElement|null=null;
+  const timedStyle=document.createElement('style');document.head.append(timedStyle);
+  const resetTimer=()=>{clearTimeout(pinTimer);fade?.cancel();fade=undefined;};
+  const settingsChanged=()=>{resetTimer();clear();expired=null;timedStyle.textContent='';};
+  window.addEventListener('builder-menu-timing',settingsChanged);
   let selectedTools=':scope > .block-toolbar';
   let hoveredTools:HTMLElement|null=null;
   let dismissedFlow:HTMLElement|null=null;
   let ignoreClickUntil = 0;
-  const clear = () => { selected = null; selectedTools=':scope > .block-toolbar';hoveredTools=null;style.textContent = ''; };
+  const clear = () => { resetTimer();selected = null; selectedTools=':scope > .block-toolbar';hoveredTools=null;style.textContent = ''; };
   // A click pins the level it belongs to, not the enclosing element's menu.
   // Keep a selector instead of a node: modular renders replace their toolbars.
   const contextFor=(target:Element,block:HTMLElement)=>{
@@ -43,6 +51,7 @@ export function setupToolbarSelection() {
   const pointerOver=(event:PointerEvent)=>{
     if(!(event.target instanceof Element))return;
     const target=event.target;
+    if(expired&&expired.contains(target)&&!(event.relatedTarget instanceof Node&&expired.contains(event.relatedTarget))){expired=null;timedStyle.textContent='';}
     if(dismissedFlow&&dismissedFlow.contains(target)&&!(event.relatedTarget instanceof Node&&dismissedFlow.contains(event.relatedTarget))){dismissedFlow=null;renderDismissed();}
     if(!selected||selectedTools!==':scope > .block-toolbar')return;
     let next:HTMLElement|null=null;
@@ -103,8 +112,38 @@ export function setupToolbarSelection() {
         (selected && block !== selected && block.contains(selected)))) {
       clear(); return;
     }
+    resetTimer();expired=null;timedStyle.textContent='';
     selected = block;selectedTools=contextFor(target,block);hoveredTools=null;
     render();
+    // Run after native summary handlers so the selected submenu is fully open.
+    queueMicrotask(()=>{
+      const settings=readPinSettings();if(!settings.enabled||selected!==block)return;
+      const tools=block.querySelector<HTMLElement>(selectedTools);if(!tools)return;
+      const submenu=target.closest<HTMLDetailsElement>('details');
+      const secondary=submenu&&tools.contains(submenu)?submenu:null;
+      const surface=secondary?.querySelector<HTMLElement>(':scope > :not(summary)')||tools.querySelector<HTMLElement>(':scope > div')||tools;
+      const config=secondary?settings.secondary:settings.primary;
+      const original=getComputedStyle(surface);
+      const glow=pinGlowColors[pinColors.indexOf(config.color)]||pinGlowColors[1];
+      // Keep the original menu shadow and fade both visual cues on one clock.
+      const shadow=original.boxShadow==='none'?'':`, ${original.boxShadow}`;
+      fade=surface.animate([
+        {backgroundColor:config.color,boxShadow:`0 0 0 2px ${glow}99, 0 0 22px 6px ${glow}aa${shadow}`},
+        {backgroundColor:original.backgroundColor,boxShadow:`0 0 0 2px ${glow}00, 0 0 22px 6px ${glow}00${shadow}`}
+      ],{duration:config.duration,easing:'linear'});
+      pinTimer=setTimeout(()=>{
+        if(selected!==block)return;
+        const owner=secondary||block;
+        const path=pathFor(secondary||tools);
+        clear();expired=owner;
+        block.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(menu=>{menu.open=false;delete menu.dataset.menuPinned;delete menu.dataset.pinned;});
+        block.querySelectorAll<HTMLElement>('[data-pinned],.mod-cell-selected').forEach(node=>{delete node.dataset.pinned;node.classList.remove('mod-cell-selected');});
+        delete block.dataset.pinnedCell;
+        const focus=document.activeElement;if(focus instanceof HTMLElement&&tools.contains(focus))focus.blur();
+        const hide=secondary?`${path} > :not(summary)`:path;
+        timedStyle.textContent=`${hide},${hide} *{opacity:0!important;visibility:hidden!important;pointer-events:none!important}`;
+      },config.duration);
+    });
   };
   const doubleClick = (event: MouseEvent) => {
     if (event.target instanceof Element && canvas.contains(event.target) && event.target.closest('.editable-text,.exercise-name,.editable-icon,.mod-overflow-info > summary')) clear();
@@ -127,7 +166,7 @@ export function setupToolbarSelection() {
   document.addEventListener('dragstart', dragStart, true);
   document.addEventListener('dragend', dragEnd, true);
   return () => {
-    observer.disconnect(); bodyObserver.disconnect(); style.remove();dismissedStyle.remove();
+    resetTimer();timedStyle.remove();window.removeEventListener('builder-menu-timing',settingsChanged);observer.disconnect(); bodyObserver.disconnect(); style.remove();dismissedStyle.remove();
     document.removeEventListener('click', click, true);
     document.removeEventListener('pointerdown',pointerDown,true);
     document.removeEventListener('pointerover',pointerOver,true);
