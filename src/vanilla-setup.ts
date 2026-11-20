@@ -1,4 +1,5 @@
-import {createFrameBatch} from './editor-update';
+import {restoreSuspendedMedia} from './media-visibility';
+import {createFrameBatch,createSnapshotCache} from './editor-update';
 import {setupDocumentImport} from './document-import';
 import {insertReferences,setupReferenceGroups} from './reference-groups';
 import {setupFlipcardImages} from './flipcard-image';
@@ -81,19 +82,18 @@ export function destroyNestedDropzones(root: HTMLElement | Document | null) {
     });
 }
 
-function getCleanCanvasState(): string | null {
-    const container = document.getElementById('canvas-container-outer') || document.getElementById('canvas');
-    if (!container) return null;
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = container.innerHTML;
+let historyCache:{root:HTMLElement;cache:ReturnType<typeof createSnapshotCache>}|null=null;
+function cleanHistoryBlock(wrapper:HTMLElement){
     compactModularState(wrapper);
-    // Opening/closing a presentation menu is not an authored history change.
-    wrapper.querySelectorAll('[data-flow-presentation]').forEach(el=>el.removeAttribute('aria-expanded'));
-    wrapper.querySelectorAll('.sortable-ghost, .layout-intent-indicator, .lms-drag-origin').forEach(el => el.remove());
-    wrapper.querySelectorAll('.selected-img, .drag-over, .is-dragging, .drag-item').forEach(el => {
-        el.classList.remove('selected-img', 'drag-over', 'is-dragging', 'drag-item');
-    });
-    return wrapper.innerHTML;
+    for(const el of [wrapper,...wrapper.querySelectorAll('[data-flow-presentation]')])if(el.hasAttribute('data-flow-presentation'))el.removeAttribute('aria-expanded');
+    wrapper.querySelectorAll('.sortable-ghost, .layout-intent-indicator, .lms-drag-origin').forEach(el=>el.remove());
+    for(const el of [wrapper,...wrapper.querySelectorAll('.selected-img,.drag-over,.is-dragging,.drag-item')])el.classList.remove('selected-img','drag-over','is-dragging','drag-item');
+}
+function getCleanCanvasState():string|null{
+    const container=document.getElementById('canvas-container-outer')||document.getElementById('canvas');
+    if(!container)return null;
+    if(historyCache?.root!==container){historyCache?.cache.destroy();historyCache={root:container,cache:createSnapshotCache(container,cleanHistoryBlock)};}
+    return historyCache.cache.html();
 }
 
 function commitPendingHistory() {
@@ -285,7 +285,27 @@ export function setupVanillaGlobals() {
     // HISTORY FUNCTIONS
     window.destroyNestedDropzones = destroyNestedDropzones;
 
+    let rangeGesture:HTMLInputElement|null=null;
+    const finishRange=()=>{if(!rangeGesture)return;rangeGesture=null;commitPendingHistory();};
+    document.addEventListener('pointerdown',event=>{
+        const input=event.target;
+        if(input instanceof HTMLInputElement&&input.type==='range'&&!input.closest('.project-controls')){finishRange();commitPendingHistory();rangeGesture=input;}
+    },true);
+    document.addEventListener('pointerup',()=>{if(rangeGesture)setTimeout(finishRange,0);},true);
+    document.addEventListener('pointercancel',finishRange,true);
+    document.addEventListener('keydown',event=>{
+        const input=event.target;
+        if(input instanceof HTMLInputElement&&input.type==='range'&&!input.closest('.project-controls')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key)){
+            if(rangeGesture!==input){finishRange();commitPendingHistory();rangeGesture=input;}
+        }
+    },true);
+    document.addEventListener('keyup',event=>{if(rangeGesture&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key))setTimeout(finishRange,0);},true);
+    document.addEventListener('focusout',event=>{if(event.target===rangeGesture)finishRange();},true);
+
+    window.addEventListener('blur',finishRange);
+    document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&['z','y'].includes(event.key.toLowerCase()))finishRange();},true);
     window.saveHistoryState = function(immediate = false) {
+        if(rangeGesture)return;
         if (isHistoryAction || window.modularResizing || window.lmsWorkspaceDragActive || document.body.classList.contains('is-dragging')) return;
         if (immediate) {
             commitPendingHistory();
@@ -3379,6 +3399,7 @@ export function setupVanillaGlobals() {
             return null;
         }
         const clone = outerEl.cloneNode(true) as HTMLElement;
+        restoreSuspendedMedia(clone);
         normalizeElementSpacing(clone);
         prepareImageControlsExport(clone,outerEl);
         prepareTableStylesExport(clone);
@@ -3877,6 +3898,7 @@ export function setupVanillaGlobals() {
             const item = evt.item as HTMLElement;
             const rect = item.getBoundingClientRect();
             const preview = item.cloneNode(true) as HTMLElement;
+            restoreSuspendedMedia(preview);
             // This inert visual is not a sortable block or an editable drop zone.
             [preview, ...preview.querySelectorAll<HTMLElement>('*')].forEach(el => {
                 el.removeAttribute('id');

@@ -1,4 +1,5 @@
 import { getBlockToolbar, getPaginaBasicaHTML } from './templates';
+import { restoreSuspendedMedia } from './media-visibility';
 import { getFodaExerciseHTML } from './foda-template';
 import { exerciseDownloadURL } from './exercise-download';
 import { projectDialog } from './project-dialog';
@@ -313,6 +314,8 @@ export async function saveExercise() {
   const html=window.generateExportHTML(false);
   if (!html) throw new Error('No se pudo generar el contenido del ejercicio.');
   const file=await buildStudentDocument(html);
-  const source=JSON.stringify({version:1, html:outer.innerHTML, style:outer.getAttribute('style'), bg:outer.dataset.bg});
+  const editableCopy=outer.cloneNode(true) as HTMLElement;
+  restoreSuspendedMedia(editableCopy);
+  const source=JSON.stringify({version:1, html:editableCopy.innerHTML, style:outer.getAttribute('style'), bg:outer.dataset.bg});
   parent.postMessage({type:'exercise-save',source,file},location.origin);
 }

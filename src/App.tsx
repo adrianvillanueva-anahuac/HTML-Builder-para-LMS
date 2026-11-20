@@ -1,3 +1,4 @@
+import {setupMediaVisibility} from './media-visibility';
 import {editEditorialImage,editorialImageFrame} from './image-controls';
 import { useEffect, useState, useRef, memo } from 'react';
 import {createPortal,flushSync} from 'react-dom';
@@ -338,6 +339,7 @@ export default function App() {
   }, [footerLogos]);
 
   useEffect(() => setupToolbarSelection(), []);
+  useEffect(() => setupMediaVisibility(), []);
   useEffect(() => setupEditingContrast(), []);
   useEffect(() => setupTextLinkControls(), []);
 

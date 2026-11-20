@@ -2,6 +2,7 @@
 export function mountModularRuntime(block) {
   const hasText=text=>!!text&&(!!text.textContent.replace(/\u200b/g,'').trim()||!!text.querySelector('img,svg,video,audio,iframe'));
   let frame=0,floatingFrame=0;
+  let visible=true,disposed=false;
   const menuAnchors=new WeakMap();
   const set=(el,name,value)=>{
     // Reposition published overlays without erasing their inline fallback appearance.
@@ -279,8 +280,13 @@ export function mountModularRuntime(block) {
     });
     updateFloating(true);
   };
-  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
-  const scheduleFloating=()=>{if(!frame&&!floatingFrame)floatingFrame=requestAnimationFrame(()=>updateFloating(false));};
+  const schedule=()=>{if(disposed||!visible)return;if(!frame)frame=requestAnimationFrame(update);};
+  const scheduleFloating=()=>{if(disposed||!visible)return;if(!frame&&!floatingFrame)floatingFrame=requestAnimationFrame(()=>updateFloating(false));};
+  const visibility=!block.classList.contains('mod-published')&&typeof IntersectionObserver!=='undefined'?new IntersectionObserver(entries=>{
+    visible=entries[0]?.isIntersecting!==false;
+    if(visible)schedule();else{cancelAnimationFrame(frame);cancelAnimationFrame(floatingFrame);frame=0;floatingFrame=0;}
+  },{root:document.getElementById('scroll-container'),rootMargin:'300px'}):null;
+  visibility?.observe(block);
   const hoverTimers=new Map();
   const overflowHover=event=>{const info=event.target.closest?.('.mod-overflow-info');if(!info||!block.contains(info))return;clearTimeout(hoverTimers.get(info));if(block.classList.contains('mod-published'))info.open=true;scheduleFloating();};
   const overflowLeave=event=>{const info=event.target.closest?.('.mod-overflow-info');if(!info||info.contains(event.relatedTarget))return;clearTimeout(hoverTimers.get(info));hoverTimers.set(info,setTimeout(()=>{if(info.dataset.pinned!=='true'&&!info.matches(':hover,:focus-within'))info.open=false;},650));};
@@ -303,5 +309,5 @@ export function mountModularRuntime(block) {
   document.addEventListener('click',closeOutside);
   document.fonts?.ready.then(schedule);
   update();
-  return {update:schedule,destroy:()=>{hoverTimers.forEach(clearTimeout);resize.disconnect();observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(floatingFrame);block.removeEventListener('input',answerInput);block.removeEventListener('pointerover',scheduleFloating);block.removeEventListener('pointerout',scheduleFloating);block.removeEventListener('focusin',scheduleFloating);block.removeEventListener('toggle',scheduleFloating,true);block.removeEventListener('pointerover',overflowHover);block.removeEventListener('pointerout',overflowLeave);block.removeEventListener('click',overflowClick);window.removeEventListener('scroll',scheduleFloating,true);document.removeEventListener('click',closeOutside);}};
+  return {update:schedule,destroy:()=>{disposed=true;visibility?.disconnect();hoverTimers.forEach(clearTimeout);resize.disconnect();observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(floatingFrame);block.removeEventListener('input',answerInput);block.removeEventListener('pointerover',scheduleFloating);block.removeEventListener('pointerout',scheduleFloating);block.removeEventListener('focusin',scheduleFloating);block.removeEventListener('toggle',scheduleFloating,true);block.removeEventListener('pointerover',overflowHover);block.removeEventListener('pointerout',overflowLeave);block.removeEventListener('click',overflowClick);window.removeEventListener('scroll',scheduleFloating,true);document.removeEventListener('click',closeOutside);}};
 }

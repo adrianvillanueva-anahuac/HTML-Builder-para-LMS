@@ -10,3 +10,13 @@ dialog.tutorial-video::backdrop{background:rgb(8 7 12 / 65%);backdrop-filter:blu
 .tutorial-video-close{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:#ffffff12;color:#fff;cursor:pointer}
 .tutorial-video-close:hover{background:#ffffff26}.tutorial-video-close:focus-visible{outline:2px solid #ff5900;outline-offset:2px}
 @media(max-width:600px){dialog.tutorial-video{padding:22px 12px 12px;border-radius:18px}.tutorial-video header{padding:12px 22px 18px}.tutorial-video-player{border-radius:12px}}
+.tutorial-catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:20px}
+.tutorial-catalog-card{display:flex;flex-direction:column;gap:8px;padding:0 0 18px;overflow:hidden;border:0;border-radius:16px;background:#ffffff0d;text-align:left;color:#fff;cursor:pointer;transition:background .15s}
+.tutorial-catalog-card:hover{background:#ffffff1c}.tutorial-catalog-card:focus-visible,.tutorial-catalog-back:focus-visible{outline:2px solid #ff5900;outline-offset:3px}
+.tutorial-catalog-thumbnail{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#000}
+.tutorial-catalog-thumbnail img{width:100%;height:100%;object-fit:cover}
+.tutorial-catalog-thumbnail>.material-symbols-outlined{position:absolute;inset:0;display:grid;place-items:center;background:#0002;color:#fff;font-size:52px;text-shadow:0 2px 8px #0009}
+.tutorial-catalog-card strong{padding:4px 16px 0;color:#ff7a33;font:700 20px/1.25 "Builder Sharp Slab","Zilla Slab",serif}
+.tutorial-catalog-card>span{padding:0 16px;font:400 14px/1.5 Roboto,Arial,sans-serif;color:#e3dfeb}
+.tutorial-catalog-back{display:flex;align-items:center;gap:8px;margin:0 36px 18px 0;border:0;border-radius:8px;padding:8px 12px;background:#ffffff12;color:white;font:500 14px Roboto,Arial,sans-serif;cursor:pointer}
+.tutorial-catalog-status{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.tutorial-catalog-status p{font:400 14px/1.5 Roboto,Arial,sans-serif;color:#ddd}.tutorial-catalog-status a{color:#ff9d67;font:500 14px/1.5 Roboto,Arial,sans-serif}

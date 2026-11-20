@@ -1,3 +1,4 @@
+import {restoreSuspendedMedia} from './media-visibility';
 import {createFrameBatch} from './editor-update';
 import {studentLabelPositions} from './student-controls';
 import { createModular, neighbors, removeCell, removeLastTrack, resizeColumns, clamp, modularPalette, modularTextColor, type ModularModel, type ModularConnection } from './modular-model';
@@ -720,6 +721,7 @@ export function prepareModularExport(root:HTMLElement) {
 }
 // Persist authored data only, not hover panels, measured paths or transient previews.
 export function compactModularState(root:HTMLElement) {
+  restoreSuspendedMedia(root);
   // Focus isolation is live editor chrome, never project data or undo state.
   for(const page of [root,...root.querySelectorAll<HTMLElement>('.mod-overflow-page-locked')])if(page.classList.contains('mod-overflow-page-locked')){if(page.dataset.modOverflowWasInert!=='true')page.removeAttribute('inert');delete page.dataset.modOverflowWasInert;page.classList.remove('mod-overflow-page-locked');}
   root.querySelectorAll('.mod-overflow-editor').forEach(editor=>editor.remove());
