@@ -1,3 +1,4 @@
+import {TutorialVideo} from './TutorialVideo';
 import {createSnapshotCache} from './editor-update';
 import {MenuPinSettings} from './menu-pin-settings';
 import { useEffect, useRef, useState } from 'react';
@@ -520,6 +521,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     return()=>{clearTimeout(timer);observer.disconnect();outer()?.removeEventListener('input',schedule);window.removeEventListener('lms-drag-ended',schedule);window.removeEventListener('lms-button-state-changed',inspect);window.removeEventListener('beforeunload',warn);};
   },[]);
   return <div className="project-controls">
+    {showVideoNotice && <TutorialVideo onClose={()=>setShowVideoNotice(false)}/>}
     <div className="project-bar" data-tour="project-manager">
       <div className="project-menu-anchor" onPointerLeave={e=>{if(e.pointerType==='mouse')setMenu(false);}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setMenu(false);}} onKeyDown={e=>{if(e.key==='Escape'){setMenu(false);(e.currentTarget.querySelector('.project-menu-toggle') as HTMLButtonElement | null)?.focus();}}}>
         <button className="project-menu-toggle" title="Menú del proyecto" aria-expanded={menu} aria-controls="project-file-menu" onClick={()=>setMenu(!menu)}><span className="material-symbols-outlined">menu</span></button>
@@ -580,6 +582,6 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
       <footer>Doble clic para editar la información</footer>
     </div>,document.body)}
     {(busy || message) && <div className="project-status" role="status" onClick={()=>setMessage('')}>{busy?'Guardando…':message}</div>}
-    {!project && <div className="project-welcome" role="dialog" aria-modal="true" aria-label="Comenzar proyecto"><section><h2>Tu proyecto de aprendizaje</h2><p>Organiza tus páginas en las pestañas superiores. Guarda todo el proyecto en tu PC como .lmsproject para reabrirlo y continuar después. Copia cada página por separado a Brightspace. El recorrido de app te muestra cómo, con ejemplos.</p><div className="welcome-actions"><button onClick={()=>create()}>Nuevo proyecto</button><button onClick={()=>open()}>Abrir proyecto o HTML</button><button className="welcome-icon-action" title="Recorrido de app" aria-label="Recorrido de app" onClick={async()=>{if(await create())requestAnimationFrame(()=>void import('./tutorial').then(({startTutorial})=>startTutorial('interfaz')));}}><span className="material-symbols-outlined" aria-hidden="true">school</span></button><button className="welcome-icon-action" title="Tutoriales en video" aria-label="Tutoriales en video" onClick={()=>setShowVideoNotice(true)}><span className="material-symbols-outlined" aria-hidden="true">smart_display</span></button></div>{showVideoNotice && <p className="welcome-video-notice" role="status">Se están preparando los tutoriales</p>}</section></div>}
+    {!project && <div className="project-welcome" role="dialog" aria-modal="true" aria-label="Comenzar proyecto"><section><h2>Tu proyecto de aprendizaje</h2><p>Organiza tus páginas en las pestañas superiores. Guarda todo el proyecto en tu PC como .lmsproject para reabrirlo y continuar después. Copia cada página por separado a Brightspace. El recorrido de app te muestra cómo, con ejemplos.</p><div className="welcome-actions"><button onClick={()=>create()}>Nuevo proyecto</button><button onClick={()=>open()}>Abrir proyecto o HTML</button><button className="welcome-icon-action" title="Recorrido de app" aria-label="Recorrido de app" onClick={async()=>{if(await create())requestAnimationFrame(()=>void import('./tutorial').then(({startTutorial})=>startTutorial('interfaz')));}}><span className="material-symbols-outlined" aria-hidden="true">school</span></button><button className="welcome-icon-action" title="Tutoriales en video" aria-label="Tutoriales en video" onClick={()=>setShowVideoNotice(true)}><span className="material-symbols-outlined" aria-hidden="true">smart_display</span></button></div></section></div>}
   </div>;
 }
