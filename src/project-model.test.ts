@@ -60,7 +60,7 @@ test('institutional palette includes five pastel variants per base and readable 
   for(const group of tabPalette){assert.equal(group.colors.length,6);assert.equal(new Set(group.colors).size,6);group.colors.forEach(color=>assert.match(color,/^#[0-9a-f]{6}$/));}
   assert.equal(tabInk('#ffffff'),'#20242b');assert.equal(tabInk('#5d428c'),'#ffffff');
 });
-import { parseProject, projectContent, projectNameFromFile, emptyWorkspace, type Project } from './project-model';
+import { parseProject, projectContent, savedProjectState, matchesSavedProject, projectNameFromFile, emptyWorkspace, type Project } from './project-model';
 
 test('project title uses the selected filename without its project extension',()=>{
   assert.equal(projectNameFromFile('Mi curso.lmsproject'),'Mi curso');
@@ -91,6 +91,20 @@ test('page appearance survives save/reopen without changing older projects',()=>
     assert.throws(()=>parseProject(JSON.stringify({...p,spaces:[{...p.spaces[0],...invalid}]})));
 });
 test('navigation does not dirty saved content',()=>assert.equal(projectContent(fixture()),projectContent({...fixture(),activeId:'two'})));
+test('saved indicator follows edits, undo and metadata across all pages', () => {
+  const project = fixture();
+  project.spaces[0].checklist = [{text:'Revisar', done:false}];
+  const saved = savedProjectState(project);
+  project.activeId = 'two';
+  assert.equal(matchesSavedProject(project, saved), true);
+  const original = project.spaces[0].html;
+  project.spaces[0].html += '<p>Nuevo</p>';
+  assert.equal(matchesSavedProject(project, saved), false);
+  project.spaces[0].html = original;
+  assert.equal(matchesSavedProject(project, saved), true);
+  project.spaces[0].checklist[0].done = true;
+  assert.equal(matchesSavedProject(project, saved), false);
+});
 test('renaming, reorder and inactive changes dirty the project',()=>{
   const p=fixture();assert.notEqual(projectContent(p),projectContent({...p,name:'Otro'}));
   assert.notEqual(projectContent(p),projectContent({...p,spaces:[...p.spaces].reverse()}));

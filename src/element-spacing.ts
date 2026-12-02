@@ -37,15 +37,26 @@ export function setElementSpacing(el:HTMLElement,top:number,bottom:number){
   if(footer&&isFooter(footer)&&footer.dataset.footerSpacing==='true')updateFooterPage(footer);
 }
 export function normalizeElementSpacing(root:ParentNode){
-  root.querySelectorAll<HTMLElement>('.lms-dropzone').forEach(zone=>{
+  const layout = (zone: HTMLElement) => {
+    if(zone.style.display!=='none'&&!zone.classList.contains('hidden')&&zone.style.display!=='flex')zone.style.display='flex';
+    if(zone.style.flexDirection!=='column')zone.style.flexDirection='column';
+    if(zone.style.rowGap!=='0px')zone.style.rowGap='0px';
+  };
+  if (root instanceof HTMLElement && root.parentElement?.matches('.lms-dropzone:not(.references-list)')) {
+    if (root.matches('.lms-element,.lms-footer-wrapper,.lms-page-footer')) {
+      layout(root.parentElement);
+      setElementSpacing(root, value(root,'top'), value(root,'bottom'));
+    }
+  }
+  const zones = [...root.querySelectorAll<HTMLElement>('.lms-dropzone')];
+  if (root instanceof HTMLElement && root.matches('.lms-dropzone')) zones.unshift(root);
+  zones.forEach(zone=>{
     // Reference groups own their row gap; generic block margins must not override it.
     if(zone.classList.contains('references-list'))return;
     const blocks=Array.from(zone.children).filter((el):el is HTMLElement=>el instanceof HTMLElement&&el.classList.contains('lms-element'));
     const footers=Array.from(zone.children).filter((el):el is HTMLElement=>el instanceof HTMLElement&&isFooter(el));
     if(!blocks.length&&!footers.length)return;
-    if(zone.style.display!=='none'&&!zone.classList.contains('hidden')&&zone.style.display!=='flex')zone.style.display='flex';
-    if(zone.style.flexDirection!=='column')zone.style.flexDirection='column';
-    if(zone.style.rowGap!=='0px')zone.style.rowGap='0px';
+    layout(zone);
     blocks.forEach(block=>setElementSpacing(block,value(block,'top'),value(block,'bottom')));
     footers.forEach(footer=>setFooterSpacing(footer,value(footer,'top')));
   });
@@ -90,10 +101,9 @@ export function setupSpacingHandles(){
     if(kind!=='upper')setElementSpacing(pair.lower,down+delta,value(pair.lower,'bottom'));
     draw();
   };
-  document.addEventListener('pointermove',event=>{
-    if(drag){adjust(drag.kind,drag.up,drag.down,Math.round(event.clientY-drag.y));return;}
+  const locateGap=(event:PointerEvent)=>{
     const target=event.target instanceof Element?event.target:null;
-    if(window.isLmsDragging||!target||target.closest('#element-spacing-handles'))return;
+    if(drag||window.isLmsDragging||!target?.isConnected||target.closest('#element-spacing-handles'))return;
     if(!target.closest('#scroll-container')){overlay.hidden=true;return;}
     if(pair&&(!pair.upper.isConnected||!pair.lower.isConnected)){pair=null;overlay.hidden=true;}
     if(pair&&!overlay.hidden){
@@ -109,18 +119,29 @@ export function setupSpacingHandles(){
       const r=boundary(hoveredBlock);
       if(event.clientY>r.top+8&&event.clientY<r.bottom-8){overlay.hidden=true;return;}
     }
-    const entries:{el:HTMLElement;rect:DOMRect}[]=[];
+    let previous:{el:HTMLElement;rect:DOMRect}|null=null;
     for(let i=0;i<zone.children.length;i++){
       const el=zone.children[i];
       if(el instanceof HTMLElement&&el.matches('.lms-element,.lms-footer-wrapper')){
         const rect=boundary(el);
-        if(rect.height>0)entries.push({el,rect});
+        if(rect.height<=0)continue;
+        if(previous){
+          const a=previous.rect;
+          if(event.clientY>=a.bottom-8&&event.clientY<=rect.top+8&&event.clientX>=a.left&&event.clientX<=a.right){
+            pair={upper:previous.el,lower:el};draw();return;
+          }
+        }
+        previous={el,rect};
       }
     }
-    for(let i=0;i<entries.length-1;i++){
-      const a=entries[i].rect,b=entries[i+1].rect;
-      if(event.clientY>=a.bottom-8&&event.clientY<=b.top+8&&event.clientX>=a.left&&event.clientX<=a.right){pair={upper:entries[i].el,lower:entries[i+1].el};draw();return;}
-    }overlay.hidden=true;
+    overlay.hidden=true;
+  };
+  let hoverFrame=0,latestMove:PointerEvent;
+  document.addEventListener('pointermove',event=>{
+    if(drag){adjust(drag.kind,drag.up,drag.down,Math.round(event.clientY-drag.y));return;}
+    if(window.isLmsDragging||document.body.classList.contains('builder-text-editing'))return;
+    latestMove=event;
+    if(!hoverFrame)hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;locateGap(latestMove);});
   });
   buttons.forEach(button=>{
     button.addEventListener('pointerdown',event=>{if(!pair)return;event.preventDefault();event.stopPropagation();window.saveHistoryState?.(true);window.modularResizing=true;drag={kind:button.dataset.spacingHandle!,y:event.clientY,up:value(pair.upper,'bottom'),down:value(pair.lower,'top')};button.setPointerCapture(event.pointerId);});

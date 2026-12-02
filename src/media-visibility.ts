@@ -1,7 +1,15 @@
 const suspendedAttribute='data-builder-suspended-src';
+export function authoredFrameSource(frame: Element) {
+ const live = frame.getAttribute('src');
+ return live === 'about:blank' ? frame.getAttribute(suspendedAttribute) ?? live : live;
+}
 export function restoreSuspendedMedia(root:ParentNode){
  const nodes=[...(root instanceof Element&&root.matches(`iframe[${suspendedAttribute}]`)?[root]:[]),...root.querySelectorAll(`iframe[${suspendedAttribute}]`)];
- for(const node of nodes){const src=node.getAttribute(suspendedAttribute);if(src!==null&&node.getAttribute('src')==='about:blank')node.setAttribute('src',src);node.removeAttribute(suspendedAttribute);}
+ for (const node of nodes) {
+  const src = authoredFrameSource(node);
+  if (src !== null && src !== node.getAttribute('src')) node.setAttribute('src',src);
+  node.removeAttribute(suspendedAttribute);
+ }
 }
 export function isHeavyMediaURL(src:string){try{const url=new URL(src);return /^https?:$/.test(url.protocol)&&['www.youtube.com','www.youtube-nocookie.com','player.vimeo.com','sketchfab.com','www.sketchfab.com'].includes(url.hostname);}catch{return false;}}
 /** Editor only: export/snapshot cleanup restores original sources. */

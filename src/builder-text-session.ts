@@ -76,7 +76,21 @@ export function setupBuilderTextSessions(){
  document.body.classList.add('builder-selection-guard');
  if(!window.currentEditableText?.isContentEditable)document.getSelection()?.removeAllRanges();
  document.addEventListener('selectstart',event=>{const target=event.target instanceof Element?event.target:event.target instanceof Node?event.target.parentElement:null;if(!target?.closest('[contenteditable=true],input,textarea'))event.preventDefault();},true);
- const sync=()=>{const editing=!!window.currentEditableText?.isConnected&&window.currentEditableText.isContentEditable,wasEditing=document.body.classList.contains('builder-text-editing');if(wasEditing!==editing){document.body.classList.toggle('builder-text-editing',editing);if(!editing)document.getSelection()?.removeAllRanges();}if(editing)syncBuilderLineHeightMenu(window.currentEditableText);};
+ let previousEditor: HTMLElement | null = null;
+ let previousHeight: string | undefined;
+ const sync = () => {
+  const text = window.currentEditableText;
+  const editor = text?.isConnected && text.isContentEditable ? text : null;
+  const editing = !!editor;
+  if (document.body.classList.contains('builder-text-editing') !== editing) {
+   document.body.classList.toggle('builder-text-editing', editing);
+   if (!editing) document.getSelection()?.removeAllRanges();
+  }
+  const height = editor?.dataset.lineHeight || editor?.style.lineHeight;
+  if (editor && (previousEditor !== editor || previousHeight !== height)) syncBuilderLineHeightMenu(editor);
+  previousEditor = editor;
+  previousHeight = height;
+ };
  const observer=new MutationObserver(sync);observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','contenteditable'],childList:true});
  window.addEventListener('pointerdown',event=>{const text=window.currentEditableText;if(text?.isContentEditable&&!builderTextSessionTarget(event.target,text))finishBuilderTextSession();},true);
  window.addEventListener('pointerover',event=>{const text=window.currentEditableText;if(text?.isContentEditable&&!builderTextSessionTarget(event.target,text))event.stopImmediatePropagation();},true);

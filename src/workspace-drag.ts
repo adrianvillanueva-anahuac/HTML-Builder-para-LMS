@@ -17,7 +17,13 @@ type Drag={item:HTMLElement;parent:HTMLElement;next:Node|null;before:Project;act
 export function installWorkspaceDrag(adapter:Adapter) {
   let drag:Drag|null=null,hoverId='',timer:ReturnType<typeof setTimeout>|undefined;
   const outer=()=>document.getElementById('canvas-container-outer')!;
-  const clearHover=()=>{clearTimeout(timer);hoverId='';document.querySelectorAll('[data-workspace-drag-hover]').forEach(t=>t.removeAttribute('data-workspace-drag-hover'));};
+  let hoveredTab: HTMLElement | null = null;
+  const clearHover=()=>{
+    clearTimeout(timer);
+    hoverId='';
+    hoveredTab?.removeAttribute('data-workspace-drag-hover');
+    hoveredTab=null;
+  };
   const switchTo=(id:string)=>{
     const d=drag,s=d?.before.spaces.find(s=>s.id===id);
     if(!d||!s||id===d.activeId||d.ending)return;
@@ -41,12 +47,20 @@ export function installWorkspaceDrag(adapter:Adapter) {
   const move=(event:MouseEvent|TouchEvent)=>{
     if(!drag||drag.ending||drag.cancelled)return;
     const point='touches' in event?event.touches[0]:event;if(!point)return;
+    if(drag.x===point.clientX && drag.y===point.clientY)return;
     drag.x=point.clientX;drag.y=point.clientY;
+    if(drag.before.spaces.length < 2)return;
+    const tabs=document.querySelector('.project-tabs');
+    const rect=tabs?.getBoundingClientRect();
+    if (!rect || drag.y<rect.top || drag.y>rect.bottom || drag.x<rect.left || drag.x>rect.right) {
+      if (hoveredTab) clearHover();
+      return;
+    }
     const tab=hit(drag.x,drag.y)?.closest<HTMLElement>('[data-workspace-id]');
     const id=tab?.dataset.workspaceId;
     if(!id||id===drag.activeId){clearHover();return;}
     if(hoverId===id)return;
-    clearHover();hoverId=id;tab!.setAttribute('data-workspace-drag-hover','true');
+    clearHover();hoverId=id;hoveredTab=tab!;hoveredTab.setAttribute('data-workspace-drag-hover','true');
     timer=setTimeout(()=>{if(drag&&!drag.ending&&hoverId===id){clearHover();switchTo(id);}},500);
   };
   const release=(event:MouseEvent|TouchEvent)=>{

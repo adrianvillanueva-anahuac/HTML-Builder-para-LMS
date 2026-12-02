@@ -21,7 +21,27 @@ const ASSET_CACHE_PREFIX = 'html_builder_para_lms';
 
 // Memoized Canvas component to prevent React re-renders from wiping the DOM
 const EditorCanvas = memo(() => {
-  console.log("EditorCanvas rendering!");
+  useEffect(() => {
+    const outer = document.getElementById('canvas-container-outer')!;
+    let canvas: HTMLElement | null = null;
+    const sync = () => {
+      outer.toggleAttribute('data-canvas-empty', !!canvas?.matches(':empty'));
+      outer.toggleAttribute('data-canvas-populated', !!canvas && Array.from(canvas.children).some(el => el.classList.contains('lms-element')));
+    };
+    // Switching pages replaces the canvas node. Only its immediate children
+    // determine whether the editor should show the empty-page prompt.
+    const children = new MutationObserver(sync);
+    const bind = () => {
+      children.disconnect();
+      canvas = outer.querySelector('#canvas');
+      if (canvas) children.observe(canvas, {childList:true});
+      sync();
+    };
+    const pages = new MutationObserver(bind);
+    pages.observe(outer, {childList:true});
+    bind();
+    return () => { pages.disconnect(); children.disconnect(); };
+  }, []);
   return (
     <div className="relative flex-1 flex flex-col justify-start parallax-container ring-1 ring-gray-900/5 dark:ring-white/10 mx-auto" id="canvas-container-outer" data-bg="blanco" data-tour="canvas">
       <div className="absolute inset-0 overflow-hidden pointer-events-none parallax-bg-wrapper" style={{ borderRadius: 'inherit', zIndex: -1 }}>

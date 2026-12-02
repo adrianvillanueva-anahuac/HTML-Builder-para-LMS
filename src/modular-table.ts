@@ -352,8 +352,11 @@ function editConnection(block:HTMLElement,edge:HTMLElement) {
     persist(block);runtimes.get(block)?.update();save();
   });
 }
-export function initModularTables() {
+export function releaseDetachedModularTables() {
   runtimes.forEach((runtime,block)=>{if(!block.isConnected){runtime.destroy();runtimes.delete(block);}});
+}
+export function initModularTables() {
+  releaseDetachedModularTables();
   const toMount:HTMLElement[]=[];
   document.querySelectorAll<HTMLElement>('#canvas-container-outer .modular-table').forEach(block=>{
     if(block.dataset.modPending){chooseGrid(block);return;}
@@ -422,6 +425,7 @@ export function setupModularTables() {
   const cancelHoverClose=(el:Element)=>{clearTimeout(hoverTimers.get(el));hoverTimers.delete(el);};
   const menuFrames=createFrameBatch<boolean>(resets=>{positionConnector();positionCellMenus(resets.includes(true));});
   const onScroll=()=>{
+    if (!runtimes.size && !connector) return;
     if(!connector&&!document.querySelector('.mod-cell-tools details[open],.mod-row-tools details[open],.mod-column-tools details[open],.mod-preview-tools details[open],.mod-badge-align-menu[open]'))return;
     menuFrames.add(false);
   };

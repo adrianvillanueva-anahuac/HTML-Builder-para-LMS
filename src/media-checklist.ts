@@ -1,6 +1,7 @@
 import type {ChecklistItem,Workspace} from './project-model';
 import {automaticButtonTaskHint,syncWorkspaceButtonChecklist} from './button-checklist';
 import {normalizeFlowModel} from './flow-model';
+import {authoredFrameSource} from './media-visibility';
 
 export interface MediaResource {id:string;label:string;hasContent:boolean;deferNew?:boolean}
 const mediaNames:Record<string,string>={calculadora_html:'Funciones externas',embed_youtube:'YouTube',embed_vimeo:'Vimeo',embed_genially:'Genially',embed_canva:'Canva',embed_sketchfab:'Sketchfab',embed_gamma:'Gamma',diagrama_flujo:'Diagrama de flujo'};
@@ -41,7 +42,7 @@ export function isMediaFilled(block:HTMLElement):boolean {
   if(!result||result.hidden||result.classList.contains('hidden')||result.style.display==='none')return false;
   if(block.dataset.type==='calculadora_html'&&result.querySelector<HTMLElement>('[data-standalone-html]')?.dataset.standaloneHtml?.trim())return true;
   return Array.from(result.querySelectorAll('iframe')).some(frame=>{
-    const src=frame.getAttribute('src')?.trim();
+    const src=authoredFrameSource(frame)?.trim();
     return !!frame.getAttribute('srcdoc')?.trim()||!!(src&&!/^about:blank(?:[#?]|$)|^javascript:/i.test(src));
   });
 }

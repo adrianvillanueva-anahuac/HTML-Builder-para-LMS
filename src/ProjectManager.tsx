@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { compactModularState } from './modular-table';
 import { takeWorkspaceHistory, loadWorkspaceHistory, upgradeTitleImageElements, destroyNestedDropzones } from './vanilla-setup';
-import { parseProject, projectContent, projectNameFromFile, emptyWorkspace, workspacePendingTasks, type Project, type Workspace } from './project-model';
+import { parseProject, matchesSavedProject, savedProjectState, projectNameFromFile, emptyWorkspace, workspacePendingTasks, type Project, type Workspace } from './project-model';
 
 import { projectDialog } from './project-dialog';
 import { pageListDialog } from './page-list-dialog';
@@ -63,7 +63,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     return ()=>{keepTabInfo();window.removeEventListener('resize',dismiss);document.removeEventListener('scroll',scroll,true);document.removeEventListener('keydown',key);};
   },[]);
   const current = useRef<Project | null>(null);
-  const baseline = useRef<string | null>(null);
+  const baseline = useRef<ReturnType<typeof savedProjectState> | null>(null);
   const handle = useRef<any>(null);
   const blank = useRef<Workspace | null>(null);
   const histories = useRef(new Map<string, History>());
@@ -174,7 +174,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     window.currentWorkspaceFooterConfig=p.spaces.find(s=>s.id===p.activeId)?.footerConfig;
     window.lmsWorkspaceCount=p.spaces.length;
     window.dispatchEvent(new Event('lms-project-spaces-changed'));
-    current.current=p; setProject(p); setSaved(projectContent(p) === baseline.current);
+    current.current=p; setProject(p); setSaved(matchesSavedProject(p, baseline.current));
     setTabInfo(info=>{if(!info)return null;const space=p.spaces.find(s=>s.id===info.space.id);return space?{...info,space}:null;});
   }
   function setChecklistDone(spaceId:string,index:number,done:boolean) {
@@ -284,7 +284,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
         syncedCache.current.clear();
         trackedTasks.current={buttons:new Set(),media:new Set()};
         restore(p.spaces.find(s=>s.id===p.activeId)!);
-        baseline.current=projectContent(p);publish(p);resetNameEditor(p.name);setMenu(false);
+        baseline.current=savedProjectState(p);publish(p);resetNameEditor(p.name);setMenu(false);
         setMessage('Proyecto abierto. Guardar te permitirá elegir el archivo de destino.');
       }catch(error){setMessage((error as Error).message);}
     };input.click();
@@ -310,8 +310,8 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
       const chosen=(!asNew && handle.current) || await (window as any).showSaveFilePicker({suggestedName:p.name.replace(/[<>:"/\\|?*]/g,'_')+'.lmsproject',types:[{description:'Proyecto Builder LMS',accept:{'application/json':['.lmsproject']}}]});
       const savedProject={...p,name:projectNameFromFile(chosen.name)};
       const writable=await chosen.createWritable();await writable.write(JSON.stringify(savedProject));await writable.close();
-      handle.current=chosen;baseline.current=projectContent(savedProject);
-      const latest={...capture()!,name:savedProject.name};publish(latest);setMessage('Proyecto guardado en PC.');setMenu(false);return projectContent(latest)===baseline.current;
+      handle.current=chosen;baseline.current=savedProjectState(savedProject);
+      const latest={...capture()!,name:savedProject.name};publish(latest);setMessage('Proyecto guardado en PC.');setMenu(false);return matchesSavedProject(latest, baseline.current);
     }catch(error){
       if((error as Error).name!=='AbortError'){
         handle.current=null;
@@ -332,10 +332,10 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
           if(confirmation!=='downloaded'){
             setMessage('Conservamos tu trabajo. Si el iframe bloquea las descargas, abre la app en una pestaña independiente o habilita allow-downloads en su contenedor.');return false;
           }
-          baseline.current=projectContent(downloadedProject);
+          baseline.current=savedProjectState(downloadedProject);
           const latest={...capture()!,name:downloadedProject.name};publish(latest);
           setMessage('Proyecto descargado. Puedes reabrirlo con «Abrir proyecto o HTML». Los siguientes guardados descargarán otra copia.');
-          return projectContent(latest)===baseline.current;
+          return matchesSavedProject(latest, baseline.current);
         }catch{
           setMessage('No se pudo descargar el proyecto. Conservamos tu trabajo; vuelve a intentarlo.');
         }
@@ -395,7 +395,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
       ],{description:`Antes de copiar «${space!.name}» a Brightspace, revisa estos pendientes. Puedes continuar con la copia o regresar para seguir editando.`,items:pending});
       if(choice!=='continue')return;
     }
-    if(projectContent(p)!==baseline.current){
+    if(!matchesSavedProject(p, baseline.current)){
       setSaved(false);
       const choice=await projectDialog('Recuerda guardar los cambios para conservar la última versión del proyecto.',undefined,[{value:'save',label:'Guardar progreso y copiar'},{value:'copy',label:'Continuar sin guardar'},{value:'cancel',label:'Cancelar'}]);
       if(choice==='save'){
@@ -494,7 +494,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     const inspect=()=>{
       if(!outer() || !window.initNestedDropzones || document.body.classList.contains('is-dragging') || window.isLmsDragging || window.lmsWorkspaceDragActive)return;
       if(!blank.current)blank.current=emptyWorkspace();
-      const p=capture();if(p)setSaved(projectContent(p)===baseline.current);
+      const p=capture();if(p)setSaved(matchesSavedProject(p, baseline.current));
     };
     const schedule=()=>{
       clearTimeout(timer);
@@ -516,7 +516,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     window.addEventListener('lms-drag-ended',schedule);
     window.addEventListener('lms-button-state-changed',inspect);
     schedule();
-    const warn=(e:BeforeUnloadEvent)=>{const p=capture();if(p && projectContent(p)!==baseline.current){e.preventDefault();e.returnValue='';}};
+    const warn=(e:BeforeUnloadEvent)=>{const p=capture();if(p && !matchesSavedProject(p, baseline.current)){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',warn);
     return()=>{clearTimeout(timer);observer.disconnect();outer()?.removeEventListener('input',schedule);window.removeEventListener('lms-drag-ended',schedule);window.removeEventListener('lms-button-state-changed',inspect);window.removeEventListener('beforeunload',warn);};
   },[]);

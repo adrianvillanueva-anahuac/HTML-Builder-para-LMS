@@ -121,8 +121,8 @@ dialog.exercise-settings.workspace-settings::backdrop{background:#211b3a42;backd
 .dark .exercise-settings.workspace-settings h2{color:#dcc8ff}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){dialog.exercise-settings.workspace-settings{background:#fdfcff}.dark dialog.exercise-settings.workspace-settings{background:#252a35}}
 
-.student-control-menu summary:has(.button-text-icon-label){position:relative}
-.student-control-menu summary:has(.button-text-icon-label) .material-symbols-outlined{transform:translate(-3px,-3px);font-size:17px}
+.student-control-menu summary{position:relative}
+.student-control-menu summary > .material-symbols-outlined:has(+ .button-text-icon-label){transform:translate(-3px,-3px);font-size:17px}
 .button-text-icon-label{position:absolute;right:2px;bottom:2px;font:700 9px/10px Arial,sans-serif;letter-spacing:-.3px;color:inherit;pointer-events:none}
 .catalog-title-image-icon{position:relative;display:inline-flex;flex-shrink:0;color:#5d428c}
 .catalog-title-image-icon>small{position:absolute;right:-5px;top:-4px;font:bold 10px/11px Arial,sans-serif;background:#fff;padding:0 1px;border-radius:2px}
@@ -343,7 +343,7 @@ body.exercise-editor [data-tour="import-file"],body.exercise-editor [data-tour="
 .dark [data-tour=sidebar]{background:#202530;border-color:#3a4250}
 .dark [data-tour=catalog-tabs]{background:#191e28;border-color:#3a4250}
 .dark [data-tour=sidebar] > .overflow-y-auto,.dark [data-tour=sidebar] .tab-content{background:#202530}
-.dark #canvas-container-outer:has(#canvas:empty) .bg-layer{background:#1d2330!important}
+.dark #canvas-container-outer[data-canvas-empty] .bg-layer{background:#1d2330!important}
 .dark #canvas-placeholder > div > div{background:#343d4d;color:#b5c2d6}
 .dark [data-tour=sidebar] :is(.catalog-item,.exercise-catalog-item){--catalog-hover-bg:#343b4a;--catalog-hover-border:#ff8c4b;background:#292f3b;color:#e2e8f0;border-color:#424c5e;box-shadow:0 2px 4px #0002}
 .dark [data-tour=sidebar] :is(.catalog-item,.exercise-catalog-item):hover{background-color:var(--catalog-hover-bg);border-color:var(--catalog-hover-border);box-shadow:0 2px 8px #0003}
@@ -419,7 +419,7 @@ body.is-dragging #canvas .ghost-element{
     flex:0 0 6px!important;pointer-events:none!important;
 }
 body.is-dragging #canvas .ghost-element > *{display:none!important}
-body.is-dragging:has(#canvas .ghost-element) .sortable-fallback,
+body.is-dragging.has-canvas-drag-ghost .sortable-fallback,
 body.is-dragging.layout-intent-active .sortable-fallback{opacity:0!important}
 #canvas-placeholder,#canvas-placeholder *{pointer-events:none!important}
 
@@ -543,7 +543,7 @@ details[open] summary ~ * { animation: fadeIn 0.3s ease-in-out; }
 .lms-dropzone.hidden { display: none !important; }
 .lms-dropzone > .lms-element { margin-bottom: 0 !important; margin-top: 0 !important; }
 
-#canvas-container-outer:has(#canvas > .lms-element) #canvas-placeholder {
+#canvas-container-outer[data-canvas-populated] #canvas-placeholder {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;

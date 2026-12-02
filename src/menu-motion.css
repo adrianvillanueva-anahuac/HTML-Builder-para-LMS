@@ -51,7 +51,7 @@ body.builder-selection-guard .block-toolbar:has(:is([class~="group"],[class*="gr
 body.builder-selection-guard .modular-table:has(.mod-cell-hover-active,.mod-cell-selected,.mod-cell-tools details[open],.mod-row-tools:hover,.mod-column-tools:hover,.mod-center:hover) > .block-toolbar {
   opacity: 0; pointer-events: none; scale: var(--menu-motion-small);
 }
-body.builder-selection-guard .modular-table:has(.mod-cell-hover-active,.mod-cell-selected,.mod-cell-tools details[open],.mod-row-tools:hover,.mod-column-tools:hover,.mod-center:hover) > .block-toolbar > div {
+body.builder-selection-guard .modular-table:has(.mod-cell-hover-active,.mod-cell-selected,.mod-cell-tools details[open],.mod-row-tools:hover,.mod-column-tools:hover,.mod-center:hover) > .block-toolbar > .mod-tools {
   pointer-events: none !important;
 }
 body.builder-selection-guard :is(.block-toolbar,.mod-tools,.finish-tools,#rtf-toolbar,.project-header,.flow-design-editor) details > :not(summary) {

@@ -10,6 +10,15 @@ const generated=(id='media-1',label='YouTube',done=false):ChecklistItem=>({media
 const fixture=():Project=>({format:'lms-builder-project',version:1,name:'Curso',activeId:'page-1',spaces:[{...emptyWorkspace(),id:'page-1',name:'Página 1'}]});
 // The diagram branch intentionally needs only its persisted dataset, not DOM previews.
 const flowBlock=(source?:unknown)=>({dataset:{type:'diagrama_flujo',...(source===undefined?{}:{flowModel:typeof source==='string'?source:JSON.stringify(source)})},querySelector:()=>{throw Error('El SVG no determina si el diagrama está completo');}} as unknown as HTMLElement);
+test('scrolling an authored video out of view does not create a pending media task', () => {
+  const attributes = new Map([['src', 'about:blank']]);
+  const frame = {getAttribute: (key:string) => attributes.get(key) ?? null};
+  const result = {classList: {contains: () => false}, style: {}, querySelectorAll: () => [frame]};
+  const block = {dataset: {type:'embed_youtube'}, querySelector: () => result} as unknown as HTMLElement;
+  assert.equal(isMediaFilled(block), false);
+  attributes.set('data-builder-suspended-src', 'https://www.youtube.com/embed/L6_3H0Gaetc');
+  assert.equal(isMediaFilled(block), true);
+});
 test('empty diagrams and canvas-only settings remain pending independently of the preview',()=>{
  assert.equal(isMediaFilled(flowBlock()),false);assert.equal(isMediaFilled(flowBlock(createFlowModel())),false);
  const model=createFlowModel();Object.assign(model,{title:'Mi diagrama',background:'#ff5900',grid:false,width:1600,height:900,autoCrop:true});assert.equal(isMediaFilled(flowBlock(model)),false);

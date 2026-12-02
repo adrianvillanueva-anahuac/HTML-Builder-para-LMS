@@ -115,15 +115,35 @@ export function setupExercises() {
   document.body.classList.toggle('exercise-editor', exerciseMode);
   window.getExerciseBlock = getExerciseBlock;
   const canvas = document.getElementById('canvas-container-outer');
-  const upgradeDownloads = () => {
-    if ((window as any).lmsSwitchingWorkspace) return;
-    canvas?.querySelectorAll<HTMLElement>('[data-type="ejercicio_descargable"]').forEach(normalizeDownload);
-    canvas?.querySelectorAll<HTMLElement>('[data-type="texto_alumno"]').forEach(normalizeStudentControls);
-    canvas?.querySelectorAll<HTMLElement>('[data-type="enviar_ejercicio"]').forEach(normalizeFinish);
-  };
-  if (canvas) { setupStudentControls(canvas); setupDownloadControls(canvas); setupFinishControls(canvas); }
-  upgradeDownloads();
-  if (canvas) new MutationObserver(upgradeDownloads).observe(canvas, {childList:true,subtree:true});
+  if (canvas) {
+    setupStudentControls(canvas);
+    setupDownloadControls(canvas);
+    setupFinishControls(canvas);
+    const selector = '[data-type="ejercicio_descargable"],[data-type="texto_alumno"],[data-type="enviar_ejercicio"]';
+    const upgrade = (block: HTMLElement) => {
+      switch (block.dataset.type) {
+        case 'ejercicio_descargable': normalizeDownload(block); break;
+        case 'texto_alumno': normalizeStudentControls(block); break;
+        case 'enviar_ejercicio': normalizeFinish(block); break;
+      }
+    };
+    canvas.querySelectorAll<HTMLElement>(selector).forEach(upgrade);
+    new MutationObserver(records => {
+      if (window.lmsSwitchingWorkspace) return;
+      const changed = new Set<HTMLElement>();
+      for (const record of records) {
+        const elements = Array.from(record.addedNodes).filter((node): node is HTMLElement => node instanceof HTMLElement);
+        if (!elements.length && !Array.from(record.removedNodes).some(node => node instanceof Element)) continue;
+        const owner = record.target instanceof Element && record.target.closest<HTMLElement>(selector);
+        if (owner) changed.add(owner);
+        for (const element of elements) {
+          if (element.matches(selector)) changed.add(element);
+          element.querySelectorAll<HTMLElement>(selector).forEach(block => changed.add(block));
+        }
+      }
+      changed.forEach(block => { if (canvas.contains(block)) upgrade(block); });
+    }).observe(canvas, {childList:true, subtree:true});
+  }
   window.alignExercise = (button: HTMLElement, align: string) => {
     const block = button.closest<HTMLElement>('.exercise-block')!;
     window.saveHistoryState(true); block.dataset.exerciseAlign = align; normalizeDownload(block); window.saveHistoryState(true);

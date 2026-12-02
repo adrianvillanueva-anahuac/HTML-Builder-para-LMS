@@ -1,5 +1,5 @@
 import {restoreSuspendedMedia} from './media-visibility';
-import {createFrameBatch,createSnapshotCache} from './editor-update';
+import {createFrameBatch,createSnapshotCache,scopedElements} from './editor-update';
 import {setupDocumentImport} from './document-import';
 import {insertReferences,setupReferenceGroups} from './reference-groups';
 import {setupFlipcardImages} from './flipcard-image';
@@ -27,7 +27,7 @@ import {prepareExportPageLayout} from './export-page-layout';
 import {isStandaloneHTML,standaloneButton} from './standalone-html';
 import {setupStandaloneHTML} from './standalone-runtime.js';
 import standaloneRuntime from './standalone-runtime.js?raw';
-import { getModularHTML, initModularTables, setupModularTables, prepareModularExport, modularExportAssets, modularExportStyles, compactModularState } from './modular-table';
+import { getModularHTML, initModularTables, releaseDetachedModularTables, setupModularTables, prepareModularExport, modularExportAssets, modularExportStyles, compactModularState } from './modular-table';
 import {getFlowHTML,setupFlowBlocks,initFlowBlocks,prepareFlowExport} from './flow-block';
 import './icon-grid.css';
 import iconGridStyles from './icon-grid.css?raw';
@@ -418,9 +418,11 @@ export function setupVanillaGlobals() {
     };
 
     const controlUpdates=createFrameBatch<HTMLElement>(scopes=>{
-        const connected=scopes.filter(scope=>scope.isConnected);
+        const connected=new Set(scopes.filter(scope=>scope.isConnected));
         for(const scope of connected){
-            if(connected.some(other=>other!==scope&&other.contains(scope)))continue;
+            let ancestor=scope.parentElement;
+            while(ancestor&&!connected.has(ancestor))ancestor=ancestor.parentElement;
+            if(ancestor)continue;
             ensureDuplicateButtons(scope);
             setupImageControls(scope);
             normalizeCanvaEmbeds(scope);
@@ -428,6 +430,9 @@ export function setupVanillaGlobals() {
         }
     });
     const canvasObserver = new MutationObserver((records) => {
+        if (records.some(record => record.type === 'childList' && Array.from(record.removedNodes).some(node => node instanceof Element))) {
+            releaseDetachedModularTables();
+        }
         if ((window as any).lmsSwitchingWorkspace) return;
         const meaningful = records.filter(r => !isTransientEditorTarget(r.target));
         if (!meaningful.length) return;
@@ -435,7 +440,14 @@ export function setupVanillaGlobals() {
             if(record.type==='childList'&&!Array.from(record.addedNodes).some(n=>n instanceof Element))continue;
             if(record.type!=='childList'&&!(record.type==='attributes'&&['src','href'].includes(record.attributeName||'')))continue;
             const target=record.target instanceof HTMLElement?record.target:record.target.parentElement;
-            if(target)controlUpdates.add(target.closest<HTMLElement>('.lms-element')||target);
+            if (!target) continue;
+            if (record.type === 'childList' && target.matches('.lms-dropzone')) {
+                for (const added of record.addedNodes) {
+                    if (added instanceof HTMLElement && !isTransientEditorTarget(added)) controlUpdates.add(added);
+                }
+            } else {
+                controlUpdates.add(target.closest<HTMLElement>('.lms-element') || target);
+            }
         }
         window.saveHistoryState();
     });
@@ -518,7 +530,7 @@ export function setupVanillaGlobals() {
         
         window.checkEmptyState();
         if(window.initParallax) window.initParallax(); 
-        if(window.initNestedDropzones) window.initNestedDropzones();
+        if(renderedElement) window.initNestedDropzones?.(renderedElement);
 
         setTimeout(() => {
             if (canvas.lastElementChild) {
@@ -1121,7 +1133,7 @@ export function setupVanillaGlobals() {
         }
 
         if(window.initNestedDropzones) {
-            window.initNestedDropzones();
+            window.initNestedDropzones(newLayout);
         }
         newLayout.querySelectorAll('[data-type="titulo_imagen"]').forEach(element => {
             window.updateTitleImageContrast(element as HTMLElement);
@@ -1594,7 +1606,7 @@ export function setupVanillaGlobals() {
         if (dropzone) (dropzone as HTMLElement).dataset.sortableActive = "false";
         
         topic.insertAdjacentElement('afterend', clone);
-        if (window.initNestedDropzones) window.initNestedDropzones();
+        window.initNestedDropzones?.(clone);
     }
 
     window.removeAccordionTopic = function(btn: HTMLElement) {
@@ -1662,7 +1674,7 @@ export function setupVanillaGlobals() {
         const paneHTML = `<div id="tab-${uid}" class="lms-tab-pane hidden flex-col gap-4 animate-fade-in lms-dropzone min-h-[80px]" data-sortable-active="false" style="display: none;"><div class="text-gray-700 leading-relaxed editable-text font-sans text-left text-[15px]"><p>Contenido pestaña ${tabCount}.</p></div></div>`; 
         panesContainer.insertAdjacentHTML('beforeend', paneHTML); 
         applyTabsStyle(container);
-        if(window.initNestedDropzones) window.initNestedDropzones(); 
+        window.initNestedDropzones?.(container);
     }
 
     window.removeTab = function(btn: HTMLElement) { 
@@ -3400,6 +3412,7 @@ export function setupVanillaGlobals() {
         }
         const clone = outerEl.cloneNode(true) as HTMLElement;
         restoreSuspendedMedia(clone);
+        const editableHTML = includeEditorState ? clone.innerHTML : '';
         normalizeElementSpacing(clone);
         prepareImageControlsExport(clone,outerEl);
         prepareTableStylesExport(clone);
@@ -3686,7 +3699,7 @@ export function setupVanillaGlobals() {
         const buttonStyles=clone.querySelector('[data-type="boton_interactivo"]')?`<style>${interactiveButtonStyles}</style>`:'';
         const buttonAssets=buttonStyles?`<script>${interactiveButtonRuntime.replace('export function','function')}setupInteractiveButtonRuntime();<\/script>`:'';
         const exportedCanvasHtml = clone.outerHTML+standaloneAssets+mediaAssets+buttonAssets;
-        const editorState = includeEditorState ? `<script type="application/json" id="lms-state" data-encoding="json">${JSON.stringify(outerEl.innerHTML || '').replace(/</g, '\\u003c')}</script>` : '';
+        const editorState = includeEditorState ? `<script type="application/json" id="lms-state" data-encoding="json">${JSON.stringify(editableHTML).replace(/</g, '\\u003c')}</script>` : '';
         const finalHTML = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="generator" content="anahuac-builder-lms"><title>Contenido D2L</title>${customStyles}<style>${iconGridStyles}\n${footerLayoutStyles}\nhtml,body{margin:0;padding:0;min-height:0}body{background:transparent}</style>${buttonStyles}${clone.querySelector('.modular-table') ? modularExportStyles : ''}</head><body style="margin:0;padding:0;background:transparent">${exportedCanvasHtml}${finalJS}${clone.querySelector('.modular-table') ? modularExportAssets : ''}${editorState}</body></html>`;
         
         return finalHTML;
@@ -3823,8 +3836,6 @@ export function setupVanillaGlobals() {
                     window.updateTitleImageContrast(element as HTMLElement);
                 });
 
-                // Re-init sortables
-                window.initNestedDropzones();
             }
         } catch(e) {
             console.error("Error parsing LMS state", e);
@@ -3886,7 +3897,13 @@ export function setupVanillaGlobals() {
     
     let proposedSlot: {zone: HTMLElement; target: HTMLElement; after: boolean} | null = null;
     let dragOrigin: HTMLElement | null = null;
+    const syncDragGhost = (item: HTMLElement) => document.body.classList.toggle('has-canvas-drag-ghost', !!item.closest('#canvas'));
+    document.addEventListener('change', event => {
+        const item = (event as Sortable.SortableEvent).item;
+        if (window.isLmsDragging && item) syncDragGhost(item);
+    });
     window.lmsOnSortableStart = function(evt: any) {
+        syncDragGhost(evt.item);
         window.lmsBeginWorkspaceDrag?.(evt.item);
         dragOrigin?.remove();
         dragOrigin = null;
@@ -3918,6 +3935,7 @@ export function setupVanillaGlobals() {
     };
     
     window.lmsOnSortableEnd = function(evt: any) {
+        document.body.classList.remove('has-canvas-drag-ghost');
         const workspaceHandled=window.lmsEndWorkspaceDrag?.();
         dragOrigin?.remove();
         dragOrigin = null;
@@ -3952,8 +3970,6 @@ export function setupVanillaGlobals() {
             document.body.classList.remove('layout-intent-active');return;
         }
         if (!window.isLmsDragging) {
-             if (layoutIndicator && layoutIndicator.style.display !== 'none') layoutIndicator.style.display = 'none';
-             document.body.classList.remove('layout-intent-active');
              return;
         }
         
@@ -4118,7 +4134,7 @@ export function setupVanillaGlobals() {
                     
                     window.checkEmptyState();
                     if(window.initParallax) window.initParallax(); 
-                    if(window.initNestedDropzones) window.initNestedDropzones();
+                    if(renderedElement?.isConnected) window.initNestedDropzones?.(renderedElement);
                 }, 10);
             }
             window.checkEmptyState();
@@ -4191,34 +4207,36 @@ export function setupVanillaGlobals() {
         };
     };
 
-    window.initNestedDropzones = function() {
+    window.initNestedDropzones = function(addedRoot?: HTMLElement) {
+        const canvas = addedRoot ?? document.getElementById('canvas');
         setupDocumentImport();
         setupReferenceGroups();
         setupFlipcardImages();
         initModularTables();
         initFlowBlocks();
-        normalizeBuilderTypography(document.getElementById('canvas') || document);
-        setupImageControls();
+        normalizeBuilderTypography(canvas || document);
+        setupImageControls(addedRoot);
         setupInteractiveButtons();
         setupBoxControls();
         setupTableStyleControls();
         setupTabsStyleControls();
-        ensureDuplicateButtons();
-        normalizeCanvaEmbeds(document.getElementById('canvas')!);
-        setupMediaEmbeds(document.getElementById('canvas') || document, true);
-        document.querySelectorAll('.lms-dropzone').forEach(zone => { 
+        ensureDuplicateButtons(addedRoot);
+        normalizeCanvaEmbeds(canvas);
+        setupMediaEmbeds(canvas || document, true);
+        scopedElements(addedRoot ?? document,'.lms-dropzone').forEach(zone => {
             const htmlZone = zone as HTMLElement;
-            if(htmlZone.dataset.sortableActive !== "true" || (htmlZone.classList.contains('references-list') && !Sortable.get(htmlZone))) {
+            // Saved/duplicated markup can carry a marker but never a live Sortable instance.
+            if(!Sortable.get(htmlZone)) {
                 new Sortable(htmlZone, htmlZone.classList.contains('references-list') ? {...dropzoneOptions, group: {name: 'references', pull: false, put: false}, draggable: '[data-type="referencia_item"]', onMove: () => true, onStart: () => {window.saveHistoryState?.(true);document.body.classList.add('is-dragging');}, onEnd: () => {document.body.classList.remove('is-dragging');htmlZone.dispatchEvent(new Event('input', {bubbles:true}));window.saveHistoryState?.(true);}} : dropzoneOptions);
                 htmlZone.dataset.sortableActive = "true"; 
             } 
         });
-        document.querySelectorAll('.lms-element[data-type="tabla_dinamica"] table').forEach(t => {
+        scopedElements(addedRoot ?? document,'.lms-element[data-type="tabla_dinamica"] table').forEach(t => {
             if(window.setupTableHoverControls) {
                 window.setupTableHoverControls(t as HTMLElement);
             }
         });
-        canvasObserver.takeRecords();
+        if (!addedRoot) canvasObserver.takeRecords();
     };
 
     window.initParallax = function() {

@@ -6,7 +6,7 @@ import {normalizeElementSpacing,setElementSpacing} from './element-spacing';
 // Upgrade both existing projects and newly inserted tab panes without replacing
 // the editable node (and therefore without losing its formatting or selection).
 export function upgradeTabParagraphs(root:ParentNode=document) {
-  root.querySelectorAll<HTMLElement>('#canvas .lms-tab-pane > .editable-text:not(.lms-element),#canvas [data-type="caja_texto"] > .lms-dropzone > .editable-text:not(.lms-element)').forEach(text=>{
+  scopedElements<HTMLElement>(root,'#canvas .lms-tab-pane > .editable-text:not(.lms-element),#canvas [data-type="caja_texto"] > .lms-dropzone > .editable-text:not(.lms-element)').forEach(text=>{
     const block=document.createElement('div');
     block.className='relative mb-6 lms-element is-rendered';
     block.dataset.type=/^H[1-6]$/.test(text.tagName)?'titulo_basico':'parrafo_basico';
@@ -40,7 +40,7 @@ export function duplicateElement(button:HTMLElement) {
   window.saveHistoryState(true);
   const clone=cloneElement(source);
   source.after(clone);
-  window.initNestedDropzones();ensureDuplicateButtons();window.checkEmptyState();window.saveHistoryState(true);
+  window.initNestedDropzones(clone);window.checkEmptyState();window.saveHistoryState(true);
 }
 
 export function cloneElement(source:HTMLElement) {

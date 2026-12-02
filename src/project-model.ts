@@ -48,3 +48,17 @@ export function parseProject(text: string): Project {
 }
 // Navigating between spaces does not alter authored content.
 export const projectContent = (p: Project) => JSON.stringify({format:p.format,version:p.version,name:p.name,spaces:p.spaces,footerConfig:p.footerConfig,autoChecklist:p.autoChecklist});
+
+// Page HTML is already serialized. Keep its immutable strings for comparison so
+// checking the saved indicator never escapes every page into a second JSON file.
+function projectMetadata(project: Project) {
+  return projectContent({...project, spaces: project.spaces.map(space => ({...space, html: ''}))});
+}
+export function savedProjectState(project: Project) {
+  return {metadata: projectMetadata(project), pages: project.spaces.map(space => space.html)};
+}
+export function matchesSavedProject(project: Project, saved: ReturnType<typeof savedProjectState> | null) {
+  return saved !== null && project.spaces.length === saved.pages.length &&
+    project.spaces.every((space, index) => space.html === saved.pages[index]) &&
+    projectMetadata(project) === saved.metadata;
+}

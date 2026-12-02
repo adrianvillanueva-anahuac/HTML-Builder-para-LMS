@@ -1,7 +1,7 @@
 /* Match the existing page padding at its normal responsive breakpoint. */
-.p-10:has(> .lms-footer-wrapper),.p-10:has(> .lms-page-footer){--footer-gutter:2.5rem}
+.p-10 > :is(.lms-footer-wrapper,.lms-page-footer){--footer-gutter:2.5rem}
 @media(min-width:768px){
-  .md\:p-16:has(> .lms-footer-wrapper),.md\:p-16:has(> .lms-page-footer){--footer-gutter:4rem}
+  .md\:p-16 > :is(.lms-footer-wrapper,.lms-page-footer){--footer-gutter:4rem}
 }
 .lms-footer-wrapper,.lms-page-footer{
   width:calc(100% + var(--footer-gutter,0px) * 2)!important;
