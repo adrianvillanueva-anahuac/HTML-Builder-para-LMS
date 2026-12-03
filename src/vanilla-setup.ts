@@ -545,7 +545,10 @@ export function setupVanillaGlobals() {
         const tabEl = document.getElementById('tab-'+t);
         if(tabEl) tabEl.classList.add('active');
         const btnEl = document.querySelector(`button[data-target="${t}"]`);
-        if(btnEl) btnEl.className = "btn-tab flex-1 py-3 px-1 text-[13px] font-bold border-b-2 border-anahuac-orange text-anahuac-orange transition-colors";
+        if(btnEl) {
+            btnEl.className = "btn-tab flex-1 py-3 px-1 text-[13px] font-bold border-b-2 border-anahuac-orange text-anahuac-orange transition-colors";
+            btnEl.closest<HTMLElement>('.catalog-tabs')?.setAttribute('data-active-tab', t);
+        }
         
     }
 

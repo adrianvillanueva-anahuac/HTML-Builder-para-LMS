@@ -1,6 +1,30 @@
 @import "tailwindcss";
 @import "./editor-controls.css";
 
+.catalog-tabs {
+  --catalog-inset: .25rem;
+  position: relative;
+  padding-inline: var(--catalog-inset);
+}
+.catalog-tabs > .btn-tab { border-bottom-color: transparent; }
+.catalog-tabs::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: var(--catalog-inset);
+  width: calc((100% - 2 * var(--catalog-inset)) / 3);
+  height: 4px;
+  background: var(--color-anahuac-orange);
+  pointer-events: none;
+  transform: translateX(0);
+  transition: transform 260ms ease-in-out;
+}
+.catalog-tabs[data-active-tab="elements"]::after { transform: translateX(100%); }
+.catalog-tabs[data-active-tab="containers"]::after { transform: translateX(200%); }
+@media (prefers-reduced-motion: reduce) {
+  .catalog-tabs::after { transition: none; }
+}
+
 /* Project prompts share the Material-inspired appearance of tab information. */
 dialog.exercise-settings.project-prompt{margin:auto;inset:0;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;overflow:auto;padding:24px;border:0;border-radius:24px;background:#fdfcff;color:#202124;box-shadow:0 12px 40px #20212433;font:14px/1.5 Roboto,Arial,sans-serif}
 .exercise-settings.project-prompt h2{margin:0 0 20px;font-size:20px;line-height:28px;font-weight:500;color:#5d428c}
@@ -343,7 +367,9 @@ body.exercise-editor [data-tour="import-file"],body.exercise-editor [data-tour="
 .dark [data-tour=sidebar]{background:#202530;border-color:#3a4250}
 .dark [data-tour=catalog-tabs]{background:#191e28;border-color:#3a4250}
 .dark [data-tour=sidebar] > .overflow-y-auto,.dark [data-tour=sidebar] .tab-content{background:#202530}
-.dark #canvas-container-outer[data-canvas-empty] .bg-layer{background:#1d2330!important}
+.dark #canvas-container-outer:not([data-canvas-populated]) .bg-layer{background:#1d2330!important}
+.dark #canvas-container-outer:not([data-canvas-populated]) > #canvas{border-color:#475268}
+.dark [data-tour="sidebar"] > .overflow-y-auto,.dark #scroll-container{scrollbar-color:#748096 #202632}
 .dark #canvas-placeholder > div > div{background:#343d4d;color:#b5c2d6}
 .dark [data-tour=sidebar] :is(.catalog-item,.exercise-catalog-item){--catalog-hover-bg:#343b4a;--catalog-hover-border:#ff8c4b;background:#292f3b;color:#e2e8f0;border-color:#424c5e;box-shadow:0 2px 4px #0002}
 .dark [data-tour=sidebar] :is(.catalog-item,.exercise-catalog-item):hover{background-color:var(--catalog-hover-bg);border-color:var(--catalog-hover-border);box-shadow:0 2px 8px #0003}

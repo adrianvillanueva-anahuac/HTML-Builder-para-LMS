@@ -25,7 +25,6 @@ const EditorCanvas = memo(() => {
     const outer = document.getElementById('canvas-container-outer')!;
     let canvas: HTMLElement | null = null;
     const sync = () => {
-      outer.toggleAttribute('data-canvas-empty', !!canvas?.matches(':empty'));
       outer.toggleAttribute('data-canvas-populated', !!canvas && Array.from(canvas.children).some(el => el.classList.contains('lms-element')));
     };
     // Switching pages replaces the canvas node. Only its immediate children
@@ -734,7 +733,7 @@ export default function App() {
               <p className="text-xs text-white/80 mt-1 font-sans">{exerciseMode ? 'Editor de ejercicio descargable' : 'Diseño Instruccional'}</p>
           </div>
 
-          <div className="flex border-b border-anahuac-gray dark:border-gray-700 bg-gray-50 dark:bg-[#2f2f2f] flex-shrink-0 px-1 transition-colors" data-tour="catalog-tabs">
+          <div className="catalog-tabs flex border-b border-anahuac-gray dark:border-gray-700 bg-gray-50 dark:bg-[#2f2f2f] flex-shrink-0 transition-colors" data-tour="catalog-tabs">
               <button onClick={() => window.switchTab('pages')} className="btn-tab flex-1 py-3 px-1 text-[13px] font-bold border-b-2 border-anahuac-orange text-anahuac-orange transition-colors" data-target="pages" data-tour="pages-tab">Páginas</button>
               <button onClick={() => window.switchTab('elements')} className="btn-tab flex-1 py-3 px-1 text-[13px] font-bold border-b-2 border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors" data-target="elements" data-tour="elements-tab">Elementos</button>
               <button onClick={() => window.switchTab('containers')} className="btn-tab flex-1 py-3 px-1 text-[13px] font-bold border-b-2 border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors" data-target="containers" data-tour="media-tab">Medios</button>

@@ -205,6 +205,11 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
       if(ensureMediaChecklistIds(outer()))s.html=outer().innerHTML;
       outer().querySelectorAll('[data-sortable-active]').forEach(n => n.removeAttribute('data-sortable-active'));
       window.initNestedDropzones(); upgradeTitleImageElements(); window.checkEmptyState();
+      const canvas = document.getElementById('canvas');
+      if (canvas) {
+        const hasContent = canvas.querySelector(':scope > .lms-element, :scope > .column-layout-wrapper');
+        window.switchTab(hasContent ? 'elements' : 'pages');
+      }
       loadWorkspaceHistory(histories.current.get(s.id));
       clearPendingInspect.current();
     } finally {
