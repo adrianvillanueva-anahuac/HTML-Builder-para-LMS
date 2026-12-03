@@ -119,8 +119,8 @@ dialog.exercise-settings.project-prompt{margin:auto;inset:0;width:min(480px,calc
 .workspace-note button{flex-shrink:0;color:#6b7280}
 .workspace-settings fieldset p{font-size:12px;color:#6b7280}
 /* Scoped Material-inspired dialog; other exercise dialogs retain their styles. */
-dialog.exercise-settings.workspace-settings{margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:24px;border:1px solid #ffffffb8;border-radius:24px;background:linear-gradient(135deg,#ffffff70,#f4f0ff30 55%,#ffffff15),#fcfbffba;backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:0 18px 64px #211b3a40,inset 0 1px 0 #ffffffc9;font-family:Roboto,Arial,sans-serif;color:#202124}
-dialog.exercise-settings.workspace-settings::backdrop{background:#211b3a42;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+dialog.exercise-settings.workspace-settings{margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:24px;border:1px solid #ffffffb8;border-radius:24px;background:linear-gradient(135deg,#ffffff70,#f4f0ff30 55%,#ffffff15),#fcfbffba;-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);box-shadow:0 18px 64px #211b3a40,inset 0 1px 0 #ffffffc9;font-family:Roboto,Arial,sans-serif;color:#202124}
+dialog.exercise-settings.workspace-settings::backdrop{background:#211b3a42;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .exercise-settings.workspace-settings h2{font-size:20px;line-height:28px;font-weight:500;margin:0 0 16px;color:#5d428c}
 .exercise-settings.workspace-settings fieldset{border-color:#dadce0;border-radius:12px;padding:12px;margin:16px 0}
 .exercise-settings.workspace-settings legend{font-size:14px;font-weight:500}
