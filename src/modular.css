@@ -132,15 +132,14 @@
 .mod-overflow-editor-bar [data-panel-move]{cursor:move;touch-action:none;align-self:flex-start}
 [data-panel-resize]{position:absolute;bottom:2px;right:2px;cursor:nwse-resize;touch-action:none;color:#5d428c}
 [data-panel-resize] .material-symbols-outlined{font-size:18px}
-[data-overflow-tail]:is([data-panel-style=dialogue],[data-panel-style=thought])>.mod-overflow-background::after,
+[data-overflow-tail][data-panel-style=thought]>.mod-overflow-background::after,
 .mod-overflow-edit-surface[data-overflow-tail]:is([data-panel-style=dialogue],[data-panel-style=thought])::before{
   content:'';position:absolute;left:var(--tail-x);top:var(--tail-y);pointer-events:none;
   transform-origin:0 50%;transform:translateY(-50%) rotate(var(--tail-angle));
 }
 [data-overflow-tail][data-panel-style=dialogue]>.mod-overflow-background::after{
-  width:calc(min(48px,var(--tail-gap)) + 12px);height:30px;background:var(--overflow-fill,#fff);
-  transform:translateY(-50%) rotate(var(--tail-angle)) translateX(-12px);
-  clip-path:polygon(0 0,100% 50%,0 100%);
+  content:'';position:absolute;inset:calc(0px - var(--dialogue-tail-room));pointer-events:none;
+  background:var(--overflow-fill,#fff);clip-path:var(--dialogue-tail-shape);
 }
 [data-panel-style=dialogue]{box-shadow:none!important}
 [data-panel-style=dialogue]>.mod-overflow-background{

@@ -6,6 +6,7 @@ export function positionOverflowTail(surface, button, left, top, width, height) 
   const dy = button.top + button.height / 2 - top - height / 2;
   // Intersect the ray to the trigger with the actual rounded corner or cloud outline.
   let scale = 1 / Math.max(Math.abs(dx) / (width / 2), Math.abs(dy) / (height / 2));
+  let cornerRadius = 0;
   if (style === 'thought') {
     // Match the overlapping lobes in the background mask, including its overscan.
     const lobes = [[16,53,17,30],[27,36,19,35],[52,42,23,42],[76,38,19,34],[84,58,16,29],[67,70,22,30],[36,69,24,31],[50,54,40,32]];
@@ -16,12 +17,12 @@ export function positionOverflowTail(surface, button, left, top, width, height) 
       const dot = ax * cx + ay * cy, discriminant = dot * dot - norm * (cx * cx + cy * cy - 1);
       if (norm > 0 && discriminant >= 0) scale = Math.max(scale, (dot + Math.sqrt(discriminant)) / norm);
     }
-  } else if (scale < 1) {
-    const radius = Math.min(parseFloat(surface.style.getPropertyValue('--overflow-radius')) || 0, width / 2, height / 2);
-    const cx = width / 2 - radius, cy = height / 2 - radius;
+  } else {
+    cornerRadius = Math.min(parseFloat(surface.style.getPropertyValue('--overflow-radius')) || 0, width / 2, height / 2);
+    const cx = width / 2 - cornerRadius, cy = height / 2 - cornerRadius;
     if (Math.abs(dx) * scale > cx && Math.abs(dy) * scale > cy) {
       const norm = dx * dx + dy * dy, dot = Math.abs(dx) * cx + Math.abs(dy) * cy;
-      scale = (dot + Math.sqrt(Math.max(0, dot * dot - norm * (cx * cx + cy * cy - radius * radius)))) / norm;
+      scale = (dot + Math.sqrt(Math.max(0, dot * dot - norm * (cx * cx + cy * cy - cornerRadius * cornerRadius)))) / norm;
     }
   }
   const distance = Math.hypot(dx, dy);
@@ -48,6 +49,29 @@ export function positionOverflowTail(surface, button, left, top, width, height) 
     surface.style.setProperty('--cloud-overlap', overlap + 'px');
     surface.style.setProperty('--cloud-span', span + 'px');
     surface.style.setProperty('--cloud-dots', dots.join(','));
+  } else {
+    // Seat both ends of the base inside the silhouette, even at a grazing angle.
+    const inset = Math.min(3, width / 4, height / 4);
+    const innerRadius = Math.max(0, cornerRadius - inset);
+    const coreX = width / 2 - inset - innerRadius, coreY = height / 2 - inset - innerRadius;
+    const projectInside = (x, y) => {
+      const cx = Math.max(-coreX, Math.min(coreX, x)), cy = Math.max(-coreY, Math.min(coreY, y));
+      const vx = x - cx, vy = y - cy, length = Math.hypot(vx, vy);
+      if (length <= innerRadius) return [x, y];
+      return [cx + vx * innerRadius / length, cy + vy * innerRadius / length];
+    };
+    const x = dx * scale, y = dy * scale;
+    const [innerX, innerY] = projectInside(x, y);
+    const nx = x - innerX, ny = y - innerY;
+    const halfBase = Math.min(15, width / 4, height / 4);
+    const tangentScale = halfBase / Math.hypot(nx, ny);
+    const tx = -ny * tangentScale, ty = nx * tangentScale;
+    const reach = Math.min(48, gap);
+    const points = [projectInside(x + tx, y + ty), projectInside(x - tx, y - ty),
+      [x + dx / distance * reach, y + dy / distance * reach]];
+    surface.style.setProperty('--dialogue-tail-room', reach + 'px');
+    const vertices = points.map(([px, py]) => `${px + width / 2 + reach}px ${py + height / 2 + reach}px`);
+    surface.style.setProperty('--dialogue-tail-shape', `polygon(${vertices.join(',')})`);
   }
 }
 

@@ -2,6 +2,18 @@
 <style>body{margin:0;font:13px Arial;color:#253649}header{display:flex;gap:10px;align-items:center;padding:8px;background:#f7f7fb}button{padding:7px 10px}pre{white-space:pre-wrap;max-height:180px;overflow:auto;margin:0;padding:8px}pre:empty{display:none}iframe{width:100%;height:calc(100vh - 46px);border:0}body.results iframe{height:calc(100vh - 240px)}</style>
 <header><strong>Prueba aislada · + info por rectángulo</strong><button id="run">Verificar desbordamiento</button><button id="proof">Mostrar diseño editable</button></header><pre id="result" role="status"></pre><iframe id="app" title="Builder de prueba" src="/?check=modular-overflow"></iframe>
 <script type="module">
+import {positionOverflowTail} from '/src/modular-runtime.js';
+function baseInsideDialogue(surface, width, height, radius) {
+ const css=surface.ownerDocument.defaultView.getComputedStyle(surface.querySelector('.mod-overflow-background'),'::after');
+ if(!css.clipPath.startsWith('polygon('))return false;
+ const vertices=css.clipPath.slice(8,-1).split(',').map(pair=>pair.trim().split(/\s+/).map(parseFloat));
+ const r=Math.min(radius,width/2,height/2);
+ return vertices.length===3&&vertices.slice(0,2).every(([x,y])=>{
+  const qx=Math.abs(x+parseFloat(css.left)-width/2)-(width/2-r);
+  const qy=Math.abs(y+parseFloat(css.top)-height/2)-(height/2-r);
+  return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-r < -2;
+ });
+}
 import{createModular,activateAllCells}from'/src/modular-model.ts';import{addModularTextBox}from'/src/modular-text-model.ts';import{normalizeModularOverflow}from'/src/modular-overflow-model.ts';
 const frame=document.querySelector('#app'),out=document.querySelector('#result'),wait=(ms=120)=>new Promise(r=>setTimeout(r,ms));let results=[],busy=false;
 const env=()=>({w:frame.contentWindow,d:frame.contentDocument}),block=()=>env().d.querySelector('#canvas .modular-table'),cell=()=>block().querySelector('.mod-cell[data-cell="0:0"]'),state=()=>JSON.parse(block().dataset.modular),info=(id='primary')=>cell().querySelector(`.mod-overflow-info[data-overflow-id="${id}"]`),editor=()=>env().d.querySelector('.mod-overflow-editor'),edit=()=>env().w.currentEditableText,tools=()=>env().d.querySelector('#rtf-toolbar');
@@ -50,6 +62,19 @@ document.querySelector('#run').onclick=async()=>{if(busy)return;busy=true;result
  choose('dialogue');
  for(let i=0;i<8;i++)move.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true,bubbles:true}));
  check('Al mover el diálogo cambia la dirección de la guía',surface.hasAttribute('data-overflow-tail')&&surface.style.getPropertyValue('--tail-angle')!==anchorAngle);
+ const probe=surface.cloneNode(false),background=d.createElement('div');background.className='mod-overflow-background';probe.append(background);editor().append(probe);
+ try {
+  let joined=true;
+  for(const [width,height,radius] of [[368,120,16],[220,350,90],[300,160,0]]){
+   probe.style.setProperty('--overflow-radius',radius+'px');
+   for(let degree=0;degree<360;degree+=5){
+    const angle=degree*Math.PI/180;
+    positionOverflowTail(probe,{left:width/2+500*Math.cos(angle)-10,top:height/2+500*Math.sin(angle)-6,width:20,height:12},0,0,width,height);
+    joined&&=probe.hasAttribute('data-overflow-tail')&&baseInsideDialogue(probe,width,height,radius);
+   }
+  }
+  check('Ambos extremos de la base quedan dentro del diálogo al girar alrededor de sus cuatro lados y esquinas',joined);
+ } finally {probe.remove();}
  choose('hologram');field('fill','#5d428c');
  const draft=surface.querySelector('[data-overflow-draft]');
  check('Holograma oscuro con texto blanco y barrido animado',w.getComputedStyle(draft).color==='rgb(255, 255, 255)'&&w.getComputedStyle(surface.querySelector('.mod-overflow-background'),'::after').animationName==='mod-hologram-scan'&&w.getComputedStyle(surface.querySelector('.mod-overflow-background')).animationName==='mod-hologram-glitch'&&w.getComputedStyle(draft).animationName==='mod-hologram-text-glitch');
@@ -111,6 +136,7 @@ document.querySelector('#run').onclick=async()=>{if(busy)return;busy=true;result
     // Scroll the trigger relative to the fixed panel, as a student can on a long page.
     doc.body.style.minHeight='2000px';frame.contentWindow.scrollTo(0,200);await wait();
     check('El HTML exportado orienta la cola de '+style,panel.hasAttribute('data-overflow-tail')&&Number.isFinite(parseFloat(panel.style.getPropertyValue('--tail-angle'))));
+    if(style==='dialogue')check('El diálogo exportado mantiene toda la base dentro del rectángulo',baseInsideDialogue(panel,panel.offsetWidth,panel.offsetHeight,parseFloat(css(panel).borderTopLeftRadius)));
    }
   }finally{frame.remove();}
  }
