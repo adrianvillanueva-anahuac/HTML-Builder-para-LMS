@@ -3,6 +3,12 @@ import source from '/src/ejemplo-contenido.html?raw';
 run.onclick=()=>{const w=app.contentWindow,d=w.document,c=d.querySelector('#canvas');c.replaceChildren();w.insertTemplate('ejemplo_contenido');let n=0;result.textContent='';const check=(v,label)=>{result.textContent+=(v?'PASS ':'FAIL ')+label+'\n';if(!v)throw Error(label);n++;};try{const page=c.querySelector('[data-type=ejemplo_contenido]'),ref=new DOMParser().parseFromString(source,'text/html');
 check(!!page,'Plantilla insertada');for(const selector of ['.modular-table','.flipcard-item','iframe','img','.lms-footer-wrapper','.lms-tab-pane'])check(page.querySelectorAll(selector).length===ref.querySelectorAll(selector).length,'Conserva '+selector);
 check(page.textContent.includes('Idea 1')&&page.textContent.includes('Especimen mexicano'),'Contenido actualizado de flipcards');check(!!page.querySelector('.mod-center-text .editable-icon'),'Figura central e icono conservados');check(!!page.querySelector('.editable-text'),'Texto editable');
+const tabla=page.querySelector('.modular-table'),derecha=tabla.querySelector('[data-cell="1:1"]');
+const adicional=derecha.querySelector('.mod-extra-text');
+check(adicional?.classList.contains('editable-text')&&adicional.textContent.includes('Reposiciona con los 6 puntitos.'),'Caja adicional editable en la celda inferior derecha');
+check(derecha.querySelectorAll('.mod-overflow-info').length===1&&derecha.querySelector('.mod-overflow-info').dataset.overflowId==='primary','La caja adicional queda en la celda y el botón corresponde al texto principal');
+const modelo=JSON.parse(tabla.dataset.modular);
+check(modelo.cells['1:1'].textOverflow.panel.style==='hologram'&&modelo.cells['1:0'].textOverflow.panel.style==='thought','Holograma y nube conservan sus diseños independientes');
 const firstIds=new Set([...page.querySelectorAll('[id]')].map(e=>e.id));w.insertTemplate('ejemplo_contenido');const pages=c.querySelectorAll('[data-type=ejemplo_contenido]');check(pages.length===2,'Segunda copia insertada');check(![...pages[1].querySelectorAll('[id]')].some(e=>firstIds.has(e.id)),'Identificadores independientes');pages[1].remove();result.textContent+='TOTAL '+n;
 }catch(e){result.textContent+='ERROR '+e.message;}};
 </script>

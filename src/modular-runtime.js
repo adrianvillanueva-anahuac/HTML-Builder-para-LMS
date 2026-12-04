@@ -1,4 +1,56 @@
 // Self-contained: the same layout logic runs in the Builder and published HTML.
+export function positionOverflowTail(surface, button, left, top, width, height) {
+  const style = surface.dataset.panelStyle;
+  if (style !== 'thought' && style !== 'dialogue') return;
+  const dx = button.left + button.width / 2 - left - width / 2;
+  const dy = button.top + button.height / 2 - top - height / 2;
+  // Intersect the ray to the trigger with the actual rounded corner or cloud outline.
+  let scale = 1 / Math.max(Math.abs(dx) / (width / 2), Math.abs(dy) / (height / 2));
+  if (style === 'thought') {
+    // Match the overlapping lobes in the background mask, including its overscan.
+    const lobes = [[16,53,17,30],[27,36,19,35],[52,42,23,42],[76,38,19,34],[84,58,16,29],[67,70,22,30],[36,69,24,31],[50,54,40,32]];
+    scale = 0;
+    for (const [x,y,rx,ry] of lobes) {
+      const ax = dx / (width * 1.04 * rx / 100), ay = dy / (height * 1.08 * ry / 100);
+      const cx = (x - 50) / rx, cy = (y - 50) / ry, norm = ax * ax + ay * ay;
+      const dot = ax * cx + ay * cy, discriminant = dot * dot - norm * (cx * cx + cy * cy - 1);
+      if (norm > 0 && discriminant >= 0) scale = Math.max(scale, (dot + Math.sqrt(discriminant)) / norm);
+    }
+  } else if (scale < 1) {
+    const radius = Math.min(parseFloat(surface.style.getPropertyValue('--overflow-radius')) || 0, width / 2, height / 2);
+    const cx = width / 2 - radius, cy = height / 2 - radius;
+    if (Math.abs(dx) * scale > cx && Math.abs(dy) * scale > cy) {
+      const norm = dx * dx + dy * dy, dot = Math.abs(dx) * cx + Math.abs(dy) * cy;
+      scale = (dot + Math.sqrt(Math.max(0, dot * dot - norm * (cx * cx + cy * cy - radius * radius)))) / norm;
+    }
+  }
+  const distance = Math.hypot(dx, dy);
+  const buttonScale = Math.min(button.width / (2 * Math.abs(dx)), button.height / (2 * Math.abs(dy)));
+  const gap = distance * (1 - scale - buttonScale);
+  const visible = button.width > 0 && button.height > 0 && gap > 2;
+  surface.toggleAttribute('data-overflow-tail', visible);
+  if (!visible) return;
+  surface.style.setProperty('--tail-x', (width / 2 + dx * scale) + 'px');
+  surface.style.setProperty('--tail-y', (height / 2 + dy * scale) + 'px');
+  surface.style.setProperty('--tail-angle', Math.atan2(dy, dx) + 'rad');
+  surface.style.setProperty('--tail-gap', gap + 'px');
+  if (style === 'thought') {
+    const radius = 20, overlap = radius + Math.max(0, radius - gap);
+    const span = gap + overlap;
+    // The first 40 px circle overlaps the silhouette. Smaller beads end at the trigger.
+    const dots = [`radial-gradient(circle at ${radius}px 50%,var(--overflow-fill) ${radius - .5}px,transparent ${radius}px)`];
+    const count = Math.max(0, Math.ceil((gap - radius - 4) / 26));
+    for (let i = 1; i <= count; i++) {
+      const t = i / count, r = 3 + 8 * (1 - t);
+      const center = overlap + radius + (gap - radius - r) * t;
+      dots.push(`radial-gradient(circle at ${center}px 50%,var(--overflow-fill) ${r - .5}px,transparent ${r}px)`);
+    }
+    surface.style.setProperty('--cloud-overlap', overlap + 'px');
+    surface.style.setProperty('--cloud-span', span + 'px');
+    surface.style.setProperty('--cloud-dots', dots.join(','));
+  }
+}
+
 export function mountModularRuntime(block) {
   const hasText=text=>!!text&&(!!text.textContent.replace(/\u200b/g,'').trim()||!!text.querySelector('img,svg,video,audio,iframe'));
   let frame=0,floatingFrame=0;
@@ -29,14 +81,14 @@ export function mountModularRuntime(block) {
     if(!isInteractive)return;
     const scrollBounds=scrollEl.getBoundingClientRect();
     if(!forceTools||scrollBounds.width){
-      block.querySelectorAll('.mod-card[data-text-overflow]').forEach(card=>{
-        const info=card.querySelector('.mod-overflow-info');
+      block.querySelectorAll('.mod-overflow-info').forEach(info=>{
+        const card=info.parentElement;
         if(!info||(!info.open&&!(block.classList.contains('mod-published')&&info.matches(':hover,:focus-within'))))return;
-        const config=JSON.parse(card.dataset.textOverflow),p=config.panel,summary=info.querySelector('summary'),surface=info.querySelector('.mod-overflow-surface'),panel=info.querySelector('.mod-overflow-panel');
+        const config=JSON.parse(card.dataset.textOverflow),p=(config.byBox?.[info.dataset.overflowId]??config).panel,summary=info.querySelector('summary'),surface=info.querySelector('.mod-overflow-surface');
         const anchor=summary.getBoundingClientRect(),area=block.closest('#scroll-container')?.getBoundingClientRect(),limit=Math.max(8,(area?.left||0)+8),right=Math.min(innerWidth-8,(area?.right||innerWidth)-8),w=Math.min(p.width,right-limit),h=Math.min(p.height,Math.max(1,innerHeight-100));
         const left=Math.max(limit,Math.min(right-w,p.x*innerWidth-w/2)),top=Math.max(8,Math.min(innerHeight-h-8,p.y*innerHeight));
         Object.assign(surface.style,{position:'fixed',left:left+'px',top:top+'px',width:w+'px',height:h+'px'});
-        panel.style.setProperty('--anchor-y',anchor.bottom+'px');
+        positionOverflowTail(surface,anchor,left,top,w,h);
       });
     }
     const primary=block.querySelector(':scope > .block-toolbar');
@@ -137,17 +189,30 @@ export function mountModularRuntime(block) {
         else{item.text.style.position='';item.text.style.top='';item.text.style.left='';item.text.style.width='100%';}
         heights[row]=Math.max(heights[row],Math.ceil(item.top+item.height+padding+2));placed.push(item);
       }
-      const info=card.querySelector('.mod-overflow-info');if(!info)return;
-      info.dataset.enabled=String(config.enabled);const summary=info.querySelector('summary');
-      const content=info.querySelector('.mod-overflow-content'),p=config.panel;
-      const parts=config.enabled?config.boxIds.map(id=>{const text=id==='primary'?primary:card.querySelector(`.mod-text-box-frame[data-mod-text-id="${id}"] .mod-extra-text`);return hasText(text)?{id,html:text.innerHTML,layout:config.textLayouts?.[id],style:['font-size','font-family','font-weight','font-style','text-decoration','text-align','color','line-height','align-content'].map(key=>key+':'+text.style.getPropertyValue(key)).join(';')}:null;}).filter(Boolean):[];
-      info.dataset.hasContent=String(parts.length>0);info.style.display=config.enabled&&parts.length?'block':'none';
-      const signature=JSON.stringify(parts);if(content.dataset.signature!==signature){content.replaceChildren(...parts.map(part=>{const el=document.createElement('div');el.className='mod-overflow-text';el.dataset.overflowSource=part.id;el.innerHTML=part.html;el.style.cssText=part.style;if(part.layout){const l=part.layout;el.dataset.textLayout=JSON.stringify(l);Object.assign(el.style,{position:'absolute',left:l.x*100+'%',top:l.y*100+'%',width:l.width*100+'%',height:l.height*100+'%',margin:'0',overflow:'auto'});}el.querySelectorAll('[contenteditable]').forEach(node=>node.removeAttribute('contenteditable'));return el;}));content.dataset.signature=signature;}
-      const bw=summary.offsetWidth||46,bh=summary.offsetHeight||22;
-      const x=Math.max(bw/2,Math.min(card.clientWidth-bw/2,config.button.x*card.clientWidth)),y=Math.max(bh/2,Math.min(card.clientHeight-bh/2,config.button.y*card.clientHeight));
-      Object.assign(info.style,{left:(x-bw/2)+'px',top:(y-bh/2)+'px',transform:'none'});
-      const surface=info.querySelector('.mod-overflow-surface');surface.dataset.panelStyle=p.style;surface.style.setProperty('--overflow-radius',p.radius+'px');surface.style.setProperty('--overflow-fill',p.fill);surface.style.setProperty('--overflow-opacity',String(p.opacity));
-      const backdrop=info.querySelector('.mod-overflow-backdrop');Object.assign(backdrop.style,{background:`rgb(0 0 0 / ${p.dim})`,backdropFilter:`blur(${p.blur}px)`});
+      for(const info of card.querySelectorAll(':scope > .mod-overflow-info')){
+        const id=info.dataset.overflowId,appearance=config.byBox?.[id]??config;
+        info.dataset.enabled=String(config.enabled);const summary=info.querySelector('summary');
+        const content=info.querySelector('.mod-overflow-content'),p=appearance.panel;
+        const text=id==='primary'?primary:card.querySelector(`.mod-text-box-frame[data-mod-text-id="${id}"] .mod-extra-text`);
+        const visible=config.enabled&&hasText(text);
+        info.dataset.hasContent=String(visible);info.style.display=visible?'block':'none';
+        if(!visible)continue;
+        const layout=config.textLayouts?.[id];
+        const styles=['font-size','font-family','font-weight','font-style','text-decoration','text-align','line-height','align-content'].map(key=>key+':'+text.style.getPropertyValue(key)).join(';');
+        const signature=JSON.stringify([text.innerHTML,layout,styles]);
+        if(content.dataset.signature!==signature){
+          const el=document.createElement('div');el.className='mod-overflow-text';el.dataset.overflowSource=id;
+          el.innerHTML=text.innerHTML;el.style.cssText=styles;
+          if(layout){el.dataset.textLayout=JSON.stringify(layout);Object.assign(el.style,{position:'absolute',left:layout.x*100+'%',top:layout.y*100+'%',width:layout.width*100+'%',height:layout.height*100+'%',margin:'0',overflow:'auto',scrollbarWidth:'none'});}
+          el.querySelectorAll('[contenteditable]').forEach(node=>node.removeAttribute('contenteditable'));
+          content.replaceChildren(el);content.dataset.signature=signature;
+        }
+        const bw=summary.offsetWidth||46,bh=summary.offsetHeight||22;
+        const x=Math.max(bw/2,Math.min(card.clientWidth-bw/2,appearance.button.x*card.clientWidth)),y=Math.max(bh/2,Math.min(card.clientHeight-bh/2,appearance.button.y*card.clientHeight));
+        Object.assign(info.style,{left:(x-bw/2)+'px',top:(y-bh/2)+'px',transform:'none'});
+        const surface=info.querySelector('.mod-overflow-surface');surface.dataset.panelStyle=p.style;surface.style.setProperty('--overflow-radius',p.radius+'px');surface.style.setProperty('--overflow-fill',p.fill);surface.style.setProperty('--overflow-opacity',String(p.opacity));
+        const backdrop=info.querySelector('.mod-overflow-backdrop');Object.assign(backdrop.style,{background:`rgb(0 0 0 / ${p.dim})`,backdropFilter:`blur(${p.blur}px)`});
+      }
     });
     block.querySelectorAll('.mod-card').forEach(card=>{
       if(card.hasAttribute('data-text-overflow'))return;
@@ -306,8 +371,9 @@ export function mountModularRuntime(block) {
   block.addEventListener('pointerout',overflowLeave);
   block.addEventListener('click',overflowClick);
   window.addEventListener('scroll',scheduleFloating,true);
+  window.addEventListener('resize',scheduleFloating);
   document.addEventListener('click',closeOutside);
   document.fonts?.ready.then(schedule);
   update();
-  return {update:schedule,destroy:()=>{disposed=true;visibility?.disconnect();hoverTimers.forEach(clearTimeout);resize.disconnect();observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(floatingFrame);block.removeEventListener('input',answerInput);block.removeEventListener('pointerover',scheduleFloating);block.removeEventListener('pointerout',scheduleFloating);block.removeEventListener('focusin',scheduleFloating);block.removeEventListener('toggle',scheduleFloating,true);block.removeEventListener('pointerover',overflowHover);block.removeEventListener('pointerout',overflowLeave);block.removeEventListener('click',overflowClick);window.removeEventListener('scroll',scheduleFloating,true);document.removeEventListener('click',closeOutside);}};
+  return {update:schedule,destroy:()=>{disposed=true;visibility?.disconnect();hoverTimers.forEach(clearTimeout);resize.disconnect();observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(floatingFrame);block.removeEventListener('input',answerInput);block.removeEventListener('pointerover',scheduleFloating);block.removeEventListener('pointerout',scheduleFloating);block.removeEventListener('focusin',scheduleFloating);block.removeEventListener('toggle',scheduleFloating,true);block.removeEventListener('pointerover',overflowHover);block.removeEventListener('pointerout',overflowLeave);block.removeEventListener('click',overflowClick);window.removeEventListener('scroll',scheduleFloating,true);window.removeEventListener('resize',scheduleFloating);document.removeEventListener('click',closeOutside);}};
 }

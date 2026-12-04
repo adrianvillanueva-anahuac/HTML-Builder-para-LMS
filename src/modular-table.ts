@@ -749,4 +749,4 @@ export function compactModularState(root:HTMLElement) {
   });
 }
 export const modularExportStyles=`<style data-modular-styles>${styles}</style>`;
-export const modularExportAssets=`<script>${runtimeSource.replace('export function','function')}document.querySelectorAll('.modular-table').forEach(mountModularRuntime);<\/script>`;
+export const modularExportAssets=`<script>${runtimeSource.replace(/^export function /gm,'function ')}document.querySelectorAll('.modular-table').forEach(mountModularRuntime);<\/script>`;

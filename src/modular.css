@@ -60,6 +60,16 @@
    opacity never fades the text or the Builder's editing controls. */
 .mod-overflow-info{position:absolute;z-index:26;width:max-content;height:max-content;margin:0}
 .mod-overflow-info>summary{position:relative;z-index:3;list-style:none;cursor:grab;touch-action:none;border-radius:12px;padding:2px 7px;background:var(--info-color,#5d428c);color:white;font:12px Roboto,sans-serif;white-space:nowrap}
+.mod-overflow-info>summary {
+  --info-mid:color-mix(in srgb,var(--info-color,#5d428c) 80%,white);
+  --info-light:color-mix(in srgb,var(--info-color,#5d428c) 62%,white);
+  background-image:linear-gradient(120deg,var(--info-color,#5d428c),var(--info-mid),var(--info-light),var(--info-color,#5d428c));
+  background-size:230% 100%;background-position:5% 50%;box-shadow:0 3px 9px #0002;
+  transition:background-position .55s ease,box-shadow .4s ease,transform .3s ease;
+}
+.mod-overflow-info>summary:is(:hover,:focus-visible){background-position:95% 50%;box-shadow:0 0 0 2px #ffffffb3,0 0 0 5px var(--info-light),0 0 20px var(--info-mid);transform:translateY(-1px)}
+.mod-overflow-info>summary:active{transform:translateY(1px);transition-duration:.12s}
+@media(prefers-reduced-motion:reduce){.mod-overflow-info>summary{transition:none}}
 .mod-overflow-info>summary::-webkit-details-marker{display:none}
 .mod-overflow-info[data-enabled=false],.mod-overflow-info[data-has-content=false]{display:none!important}
 .mod-overflow-info:is(:hover,[open],:focus-within){opacity:1;z-index:1100}
@@ -76,6 +86,8 @@
 .mod-overflow-surface{z-index:4}
 .mod-overflow-background{position:absolute;inset:0;border-radius:inherit;background:var(--overflow-fill,#fff);opacity:var(--overflow-opacity,1);z-index:-1;pointer-events:none;border:1px solid #cdd5dc}
 .mod-overflow-content,.mod-overflow-drafts{position:relative;height:100%;min-height:0;overflow:auto;overflow-wrap:anywhere;box-sizing:border-box}
+.mod-overflow-content,.mod-overflow-text{scrollbar-width:none}
+.mod-overflow-content::-webkit-scrollbar,.mod-overflow-text::-webkit-scrollbar{display:none}
 .mod-overflow-text-frame{position:relative;min-height:24px;margin:0 0 12px}
 .mod-overflow-text-frame .mod-overflow-draft-text{margin:0}
 .mod-overflow-text-frame[data-text-layout]{margin:0;min-height:0}
@@ -110,15 +122,81 @@
 .mod-overflow-editor-bar select{max-width:155px;padding:3px;border:1px solid #cdd5dc;border-radius:4px}
 .mod-overflow-editor-bar button{padding:5px;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .mod-overflow-editor-bar button:hover{background:#f3eef9}
+.mod-panel-styles{display:flex;gap:5px}
+.mod-overflow-editor-bar .mod-overflow-design-menu>div:has(.mod-panel-styles){min-width:0}
+.mod-panel-styles button{width:36px;height:36px}
+.mod-panel-styles button[aria-pressed=true]{background:#5d428c;color:white}
+.mod-panel-styles button:focus-visible{outline:2px solid #ff5900;outline-offset:1px}
 .mod-overflow-editor-bar [data-panel-accept]{background:#5d428c;color:white}
 .mod-overflow-editor-bar :is([data-panel-cancel],[data-panel-accept]){width:auto;min-width:64px;padding:5px 10px;font:12px Roboto,sans-serif}
 .mod-overflow-editor-bar [data-panel-move]{cursor:move;touch-action:none;align-self:flex-start}
 [data-panel-resize]{position:absolute;bottom:2px;right:2px;cursor:nwse-resize;touch-action:none;color:#5d428c}
 [data-panel-resize] .material-symbols-outlined{font-size:18px}
-[data-panel-style=dialogue]>.mod-overflow-background::after{content:'';position:absolute;left:24px;top:calc(100% - 8px);width:24px;height:24px;transform:skewY(-25deg) rotate(20deg);background:inherit;border-bottom:1px solid #cdd5dc;border-right:1px solid #cdd5dc}
-[data-panel-style=thought]>.mod-overflow-background{border-radius:46% 38% 42% 35% / 25% 32% 28% 35%}
-[data-panel-style=thought]>.mod-overflow-background::after{content:'';position:absolute;left:30px;top:calc(100% - 4px);width:18px;height:18px;border-radius:50%;background:inherit;box-shadow:-12px 18px 0 -4px var(--overflow-fill,#fff)}
-[data-panel-style=hologram]>.mod-overflow-background{border:2px solid #30bce5;box-shadow:inset 0 0 24px #30bce555,0 0 14px #30bce566;background-image:repeating-linear-gradient(transparent 0 4px,#30bce514 4px 5px);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+[data-overflow-tail]:is([data-panel-style=dialogue],[data-panel-style=thought])>.mod-overflow-background::after,
+.mod-overflow-edit-surface[data-overflow-tail]:is([data-panel-style=dialogue],[data-panel-style=thought])::before{
+  content:'';position:absolute;left:var(--tail-x);top:var(--tail-y);pointer-events:none;
+  transform-origin:0 50%;transform:translateY(-50%) rotate(var(--tail-angle));
+}
+[data-overflow-tail][data-panel-style=dialogue]>.mod-overflow-background::after{
+  width:calc(min(48px,var(--tail-gap)) + 12px);height:30px;background:var(--overflow-fill,#fff);
+  transform:translateY(-50%) rotate(var(--tail-angle)) translateX(-12px);
+  clip-path:polygon(0 0,100% 50%,0 100%);
+}
+[data-panel-style=dialogue]{box-shadow:none!important}
+[data-panel-style=dialogue]>.mod-overflow-background{
+  border:0!important;filter:drop-shadow(0 3px 8px #0003);
+}
+.mod-overflow-edit-surface[data-overflow-tail]:is([data-panel-style=dialogue],[data-panel-style=thought])::before{
+  width:var(--tail-gap);height:1px;border-top:2px dashed #76549d;z-index:-2;
+}
+[data-panel-style=thought]{box-shadow:none!important}
+[data-panel-style=thought]>.mod-overflow-background{background:transparent!important;border:0!important}
+[data-panel-style=thought]>.mod-overflow-background::before {
+  content:'';position:absolute;inset:-4% -2%;background:var(--overflow-fill,#fff);
+  mask:radial-gradient(ellipse 17% 30% at 16% 53%,#000 98%,transparent),
+       radial-gradient(ellipse 19% 35% at 27% 36%,#000 98%,transparent),
+       radial-gradient(ellipse 23% 42% at 52% 42%,#000 98%,transparent),
+       radial-gradient(ellipse 19% 34% at 76% 38%,#000 98%,transparent),
+       radial-gradient(ellipse 16% 29% at 84% 58%,#000 98%,transparent),
+       radial-gradient(ellipse 22% 30% at 67% 70%,#000 98%,transparent),
+       radial-gradient(ellipse 24% 31% at 36% 69%,#000 98%,transparent),
+       radial-gradient(ellipse 40% 32% at 50% 54%,#000 98%,transparent);
+}
+[data-overflow-tail][data-panel-style=thought]>.mod-overflow-background::after{
+  width:var(--cloud-span);height:40px;background-image:var(--cloud-dots);
+  transform:translateY(-50%) rotate(var(--tail-angle)) translateX(calc(-1 * var(--cloud-overlap)));
+}
+[data-panel-style=hologram]>.mod-overflow-background{
+  overflow:hidden;border:2px solid #30bce5!important;box-shadow:inset 0 0 24px #30bce555,0 0 14px #30bce566;
+  background-image:repeating-linear-gradient(transparent 0 4px,#30bce51f 4px 5px);
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+}
+[data-panel-style=hologram]>.mod-overflow-background::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(170deg,transparent 33%,#15bfea22 44%,#41d5ff88 49.5%,#8ff4ffab 50%,transparent 53%);
+  animation:mod-hologram-scan 3.6s ease-in-out infinite;
+}
+@keyframes mod-hologram-scan{from{transform:translateY(-72%)}to{transform:translateY(72%)}}
+@media(prefers-reduced-motion:no-preference){
+  [data-panel-style=hologram]>.mod-overflow-background{animation:mod-hologram-glitch 3.6s steps(1,end) infinite}
+  [data-panel-style=hologram] :is(.mod-overflow-text,.mod-overflow-draft-text):not([contenteditable=true]){animation:mod-hologram-text-glitch 3.6s steps(1,end) infinite}
+}
+@keyframes mod-hologram-glitch{
+  0%,43%,47%,51%,100%{transform:none}
+  44%{transform:translateX(4px) skewX(-2deg)}
+  46%{transform:translateX(-3px) skewX(1deg)}
+  49%{transform:translateX(2px) skewX(-.7deg)}
+}
+@keyframes mod-hologram-text-glitch{
+  0%,43%,47%,51%,100%{transform:none}
+  44%,49%{transform:translateX(.65px)}
+  46%{transform:translateX(-.45px)}
+}
+@media(prefers-reduced-motion:reduce){[data-panel-style=hologram]>.mod-overflow-background::after{animation:none;opacity:.35}}
+[data-panel-style] :is(.mod-overflow-text,.mod-overflow-draft-text,.mod-overflow-text *,.mod-overflow-draft-text *){color:var(--overflow-ink,#202124)!important}
+[data-panel-style=hologram] :is(.mod-overflow-text,.mod-overflow-draft-text){
+  text-shadow:0 0 2px var(--overflow-fill,#fff),0 0 4px var(--overflow-fill,#fff);
+}
 body.has-mod-overflow-editor :is(#rtf-toolbar,#image-toolbar,#inline-icon-toolbar,#text-link-tools,#icon-modal,.text-link-dialog){z-index:10030!important}
 .mod-published .mod-overflow-info[data-enabled=false]{display:none!important}
 @media(max-width:600px){.mod-overflow-editor-bar{gap:3px}.mod-overflow-editor-bar label{font-size:10px}.mod-overflow-surface,.mod-overflow-edit-surface{padding:16px}}
@@ -199,8 +277,9 @@ body.has-mod-overflow-editor :is(#rtf-toolbar,#image-toolbar,#inline-icon-toolba
 .mod-badge[data-dragging]{cursor:grabbing;filter:drop-shadow(0 3px 4px #0003)}
 .mod-badge:focus-visible{outline:2px solid #ff5900;outline-offset:4px;border-radius:8px}
 .mod-badge>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible!important;pointer-events:none;filter:drop-shadow(0 1px 2px #0002)}
-.mod-badge-text.editable-text{position:relative;width:70%;max-height:none;min-height:0;overflow:visible;overflow-wrap:anywhere;text-align:center!important;line-height:1.2;white-space:pre-wrap;padding:0;margin:0}
-.mod-badge-text :is(p,div,h1,h2,h3){margin:0;text-align:center!important}
+.mod-badge-text{align-content:center;position:relative;width:70%;max-height:none;min-height:0;overflow:visible;overflow-wrap:anywhere;text-align:center;line-height:1.2;white-space:pre-wrap;padding:0;margin:0}
+.mod-badge-text :is(p,div,h1,h2,h3){margin:0;text-align:inherit}
+.mod-badge-text .editable-icon{vertical-align:middle}
 .mod-badge-text:empty::before{content:'txt';opacity:.65}
 .mod-badge-text[contenteditable=true]{cursor:text;user-select:text;touch-action:auto}
 .mod-badge-text.editable-text:is(:hover,[contenteditable=true]){background:transparent}
