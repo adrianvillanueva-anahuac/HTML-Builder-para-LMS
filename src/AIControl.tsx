@@ -33,7 +33,8 @@ function ConnectionForm({profile,onDone}:{profile?:AIConnection;onDone:(id:strin
     }catch(e){if(!job.signal.aborted)setError((e as Error).message);}
     finally {work.current=null;if(!job.signal.aborted)setBusy(false);}
   }
-  if(setup)return <p role="status">{setup}</p>;
+  if(setup)return <div className="ai-connect-form"><h3>Conexiones de IA no disponibles</h3><p id="ai-service-notice" role="status">{setup}</p>
+    <a href="https://github.com/adrianvillanueva-anahuac/HTML-Builder-para-LMS/blob/main/docs/ai-control.md#versión-publicada" target="_blank" rel="noopener noreferrer">Configurar el servicio para esta publicación</a></div>;
   return <form className="ai-connect-form" onSubmit={e=>void connect(e)}>
     <h3>{profile?'Reconectar '+profile.name:'Conectar una API personal'}</h3>
     <div className="ai-fields"><label>Proveedor<select value={provider} disabled={busy||!!profile} onChange={e=>setProvider(e.target.value as AIProvider)}>{Object.entries(providerNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
@@ -130,7 +131,7 @@ function Panel({view,open,routing,onRouting,onInsert,profiles}:{profiles:Profile
       <button type="button" title="Cerrar" aria-label="Cerrar AI control" onClick={()=>open('')}><span aria-hidden="true" className="material-symbols-outlined">close</span></button></header>
     {view==='design'?<AIPageDesigner routing={routing} onInsert={onInsert}/>:<>
       {!quick&&<div className="ai-profile-list" aria-label="Conexiones personales">{choices.map(c=><button type="button" key={c.id} aria-pressed={c.id===selected} onClick={()=>select(c.id)}>{c.name}{!c.token?' · reconectar':''}</button>)}
-        <button type="button" aria-pressed={selected==='new'} onClick={()=>select('new')}>+ Agregar conexión</button></div>}
+        <button type="button" disabled={!!serviceSetupMessage()} aria-pressed={selected==='new'} onClick={()=>select('new')}>+ Agregar conexión</button></div>}
       <Fragment key={profile?.id || 'new'}>{profile?.token&&!reconnect?<><div className="ai-connected"><span/>{providerNames[profile.provider]} · {profile.models.length} modelos disponibles</div>
         <RoleSettings profile={profile} routing={routing} onRouting={onRouting}/></>:
         <ConnectionForm profile={profile} onDone={select}/>}</Fragment>

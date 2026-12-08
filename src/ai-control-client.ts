@@ -10,7 +10,7 @@ function serviceBase() {
     return url.href.replace(/\/$/,'');
   }
   if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))
-    throw new Error('Esta publicación requiere el servicio de claves propias. Para probarlo ahora, abre la versión local del Builder.');
+    throw new Error('Falta conectar esta publicación al servicio de IA. Quien administra el Builder debe configurar VITE_AI_CONTROL_URL con la dirección HTTPS del servicio y volver a publicar. Mientras tanto puedes conectar tu API en el Builder local.');
   return new URL(import.meta.env.BASE_URL+'__ai-control',location.href).href.replace(/\/$/,'');
 }
 export function serviceSetupMessage() {
