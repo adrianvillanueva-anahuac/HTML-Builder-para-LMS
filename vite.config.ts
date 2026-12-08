@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'path';
 import {defineConfig, loadEnv, type Plugin} from 'vite';
 import {documentAIPlugin} from './document-ai-server';
+import {aiControlPlugin} from './ai-control-server';
 
 const ANNOTATIONS_FILE = path.resolve(__dirname, '.dev-annotations.json');
 
@@ -60,7 +61,7 @@ export default defineConfig(({mode}) => {
 
   return {
     base: basePath,
-    plugins: [react(), tailwindcss(), devAnnotationsPlugin(), documentAIPlugin(documentAIEnv)],
+    plugins: [react(), tailwindcss(), devAnnotationsPlugin(), documentAIPlugin(documentAIEnv), aiControlPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

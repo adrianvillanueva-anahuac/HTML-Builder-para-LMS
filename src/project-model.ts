@@ -1,3 +1,4 @@
+import {validRouting, type AIRouting} from './ai-control-model';
 export interface ChecklistItem {text:string;done:boolean;buttonId?:string;mediaId?:string}
 export interface Workspace { id: string; name: string; html: string; bg: string; style: string; bgColor?:string; bgMargin?:string; footerConfig?:FooterConfig; tabColor?:string; notes?:string[]; checklist?:ChecklistItem[]; dismissedAutomaticTasks?:string[] }
 export function workspacePendingTasks(space:Workspace|undefined):string[] {
@@ -24,12 +25,13 @@ export function emptyWorkspace(): Workspace {
 }
 export interface FooterConfig {type:string;logoColor:string;blockColor:string;logoId:number}
 const validFooter=(f:FooterConfig)=>f&&['lineas','solido'].includes(f.type)&&typeof f.logoColor==='string'&&typeof f.blockColor==='string'&&Number.isInteger(f.logoId)&&f.logoId>=1&&f.logoId<=6;
-export interface Project { format: 'lms-builder-project'; version: 1; name: string; activeId: string; spaces: Workspace[]; footerConfig?:FooterConfig; autoChecklist?:boolean }
+export interface Project { format: 'lms-builder-project'; version: 1; name: string; activeId: string; spaces: Workspace[]; footerConfig?:FooterConfig; autoChecklist?:boolean; aiRoles?:AIRouting }
 export function parseProject(text: string): Project {
   const p = JSON.parse(text);
   if (p?.format !== 'lms-builder-project' || p.version !== 1 || typeof p.name !== 'string' || !Array.isArray(p.spaces) || !p.spaces.length)
     throw new Error('El archivo no es un proyecto compatible del Builder.');
   const ids = new Set<string>();
+  if(p.aiRoles!==undefined&&!validRouting(p.aiRoles))throw new Error('Las preferencias de AI control no son válidas.');
   if(p.autoChecklist!==undefined&&typeof p.autoChecklist!=='boolean')throw new Error('Configuración de pendientes automáticos inválida.');
   if(p.footerConfig!==undefined&&!validFooter(p.footerConfig))throw new Error('Configuración global de footer inválida.');
   for (const s of p.spaces) {
@@ -47,7 +49,7 @@ export function parseProject(text: string): Project {
   return p;
 }
 // Navigating between spaces does not alter authored content.
-export const projectContent = (p: Project) => JSON.stringify({format:p.format,version:p.version,name:p.name,spaces:p.spaces,footerConfig:p.footerConfig,autoChecklist:p.autoChecklist});
+export const projectContent = (p: Project) => JSON.stringify({format:p.format,version:p.version,name:p.name,spaces:p.spaces,footerConfig:p.footerConfig,autoChecklist:p.autoChecklist,aiRoles:p.aiRoles});
 
 // Page HTML is already serialized. Keep its immutable strings for comparison so
 // checking the saved indicator never escapes every page into a second JSON file.

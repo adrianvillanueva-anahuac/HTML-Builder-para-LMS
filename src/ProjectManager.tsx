@@ -1,7 +1,10 @@
 import {TutorialVideo} from './TutorialVideo';
 import {createSnapshotCache} from './editor-update';
 import {MenuPinSettings} from './menu-pin-settings';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {exposeProjectRoles,getConnections} from './ai-control-client';
+import {type AIRouting} from './ai-control-model';
+import {workspaceForProposal,type PageProposal} from './ai-page-render';
 import { createPortal } from 'react-dom';
 import { compactModularState } from './modular-table';
 import { takeWorkspaceHistory, loadWorkspaceHistory, upgradeTitleImageElements, destroyNestedDropzones } from './vanilla-setup';
@@ -19,6 +22,7 @@ import {automaticTaskHint,ensureMediaChecklistIds,isAutomaticTask,syncWorkspaceA
 import type { CSSProperties } from 'react';
 
 type History = ReturnType<typeof takeWorkspaceHistory>;
+const AIControl=lazy(()=>import('./AIControl').then(module=>({default:module.AIControl})));
 const LMS_CHARACTER_LIMIT=2_000_000;
 const formatCharacters=(value:number)=>value.toLocaleString('es-MX');
 export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
@@ -63,6 +67,9 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     return ()=>{keepTabInfo();window.removeEventListener('resize',dismiss);document.removeEventListener('scroll',scroll,true);document.removeEventListener('keydown',key);};
   },[]);
   const current = useRef<Project | null>(null);
+  const [aiView,setAIView]=useState('');
+  const [generatedBatch,setGeneratedBatch]=useState<{ids:string[];previous:string}|null>(null);
+  useEffect(()=>exposeProjectRoles(()=>current.current?.aiRoles || {}),[]);
   const baseline = useRef<ReturnType<typeof savedProjectState> | null>(null);
   const handle = useRef<any>(null);
   const blank = useRef<Workspace | null>(null);
@@ -238,6 +245,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     syncedCache.current.clear();
     trackedTasks.current={buttons:new Set(),media:new Set()};
     resetNameEditor('Proyecto nuevo');
+    setGeneratedBatch(null);setAIView('');
     restore(s);publish({format:'lms-builder-project',version:1,name:'Proyecto nuevo',activeId:s.id,spaces:[s]});setMenu(false);return true;
   }
   async function open() {
@@ -289,7 +297,7 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
         syncedCache.current.clear();
         trackedTasks.current={buttons:new Set(),media:new Set()};
         restore(p.spaces.find(s=>s.id===p.activeId)!);
-        baseline.current=savedProjectState(p);publish(p);resetNameEditor(p.name);setMenu(false);
+        baseline.current=savedProjectState(p);publish(p);resetNameEditor(p.name);setMenu(false);setGeneratedBatch(null);setAIView('');
         setMessage('Proyecto abierto. Guardar te permitirá elegir el archivo de destino.');
       }catch(error){setMessage((error as Error).message);}
     };input.click();
@@ -355,6 +363,34 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     keepTabInfo();setTabInfo(null);
     const p=capture()!;histories.current.set(p.activeId,takeWorkspaceHistory());
     const s=p.spaces.find(s=>s.id===id)!;restore(s);publish({...p,activeId:id});
+  }
+  function setProjectRoles(routing:AIRouting) {
+    const p=capture();
+    if(p)publish({...p,aiRoles:Object.keys(routing).length?routing:undefined});
+  }
+  function insertAIProposals(proposals:PageProposal[]) {
+    const p=capture();
+    if(!p || busyRef.current || window.lmsWorkspaceDragActive)throw new Error('Termina la operación actual antes de insertar páginas.');
+    const added=proposals.map(workspaceForProposal);
+    if(!added.length)return;
+    histories.current.set(p.activeId,takeWorkspaceHistory());
+    restore(added[0]);publish({...p,spaces:[...p.spaces,...added],activeId:added[0].id});
+    setGeneratedBatch({ids:added.map(space=>space.id),previous:p.activeId});
+    setAIView('');setMessage('Páginas insertadas. Puedes editar sus elementos o deshacer la generación desde el menú del proyecto.');
+  }
+  async function undoAIPages() {
+    const batch=generatedBatch;
+    if(!batch || busyRef.current)return;
+    setMenu(false);
+    if(!await projectDialog('¿Quitar las páginas de la última generación y sus ediciones posteriores?'))return;
+    const p=capture();if(!p)return;
+    const spaces=p.spaces.filter(s=>!batch.ids.includes(s.id));
+    if(spaces.length===p.spaces.length){setGeneratedBatch(null);return;}
+    if(!spaces.length)spaces.push({...emptyWorkspace(),id:crypto.randomUUID(),name:'Página 1'});
+    for(const id of batch.ids){histories.current.delete(id);syncedCache.current.delete(id);}
+    const active=spaces.find(s=>s.id===p.activeId) || spaces.find(s=>s.id===batch.previous) || spaces[0];
+    if(active.id!==p.activeId)restore(active);
+    publish({...p,spaces,activeId:active.id});setGeneratedBatch(null);
   }
   async function edit(action:'add'|'rename'|'delete', targetId?:string) {
     const p=capture();if(!p || busy)return;
@@ -530,7 +566,12 @@ export default function ProjectManager({onTutorial}: {onTutorial:()=>void}) {
     <div className="project-bar" data-tour="project-manager">
       <div className="project-menu-anchor" onPointerLeave={e=>{if(e.pointerType==='mouse')setMenu(false);}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setMenu(false);}} onKeyDown={e=>{if(e.key==='Escape'){setMenu(false);(e.currentTarget.querySelector('.project-menu-toggle') as HTMLButtonElement | null)?.focus();}}}>
         <button className="project-menu-toggle" title="Menú del proyecto" aria-expanded={menu} aria-controls="project-file-menu" onClick={()=>setMenu(!menu)}><span className="material-symbols-outlined">menu</span></button>
-        <div id="project-file-menu" className={`project-menu${menu?' is-open':''}`} inert={!menu} aria-hidden={!menu}><button disabled={busy} onClick={()=>create()}>Nuevo proyecto</button><button disabled={busy} onClick={()=>open()}>Abrir proyecto o HTML</button><button disabled={!project||busy} onClick={()=>save()}>Guardar</button><button data-tour="tutorial-launcher" onClick={()=>{setMenu(false);onTutorial();}}><span className="material-symbols-outlined">school</span>Tutorial</button><button type="button" onClick={()=>{setMenu(false);setShowVideoCatalog(true);}}><span className="material-symbols-outlined" aria-hidden="true">video_library</span>Tutoriales en video</button><button type="button" className="project-auto-checklist" role="switch" aria-label="Pendientes automáticos" aria-checked={project?.autoChecklist!==false} disabled={!project||busy} onClick={toggleAutomaticChecklist} title="Controla la creación de nuevos pendientes. Los existentes siguen actualizándose y puedes agregar tareas manualmente."><span className="project-auto-label"><strong>Pendientes automáticos</strong><small>{project?.autoChecklist===false?'No agregar nuevos pendientes':'Agregar cuando falte contenido'}</small></span><span className="project-switch-track" aria-hidden="true"/></button><MenuPinSettings/></div>
+        {(aiView || getConnections().length>0)&&<Suspense fallback={null}><AIControl view={aiView} open={view=>{setMenu(false);setAIView(view);}} routing={project?.aiRoles || {}} onRouting={setProjectRoles} onInsert={insertAIProposals} enabled={!!project&&!busy}/></Suspense>}
+        <div id="project-file-menu" className={`project-menu${menu?' is-open':''}`} inert={!menu} aria-hidden={!menu}><button disabled={busy} onClick={()=>create()}>Nuevo proyecto</button><button disabled={busy} onClick={()=>open()}>Abrir proyecto o HTML</button><button disabled={!project||busy} onClick={()=>save()}>Guardar</button><button data-tour="tutorial-launcher" onClick={()=>{setMenu(false);onTutorial();}}><span className="material-symbols-outlined">school</span>Tutorial</button><button type="button" onClick={()=>{setMenu(false);setShowVideoCatalog(true);}}><span className="material-symbols-outlined" aria-hidden="true">video_library</span>Tutoriales en video</button>
+          <button type="button" disabled={!project||busy} onClick={()=>{setMenu(false);setAIView("manage");}}><span aria-hidden="true" className="material-symbols-outlined">tune</span>AI control</button>
+          {!!Object.keys(project?.aiRoles || {}).length&&<button type="button" disabled={busy} onClick={()=>{setMenu(false);setAIView("design");}}><span aria-hidden="true" className="material-symbols-outlined">auto_awesome</span>Diseñar con IA</button>}
+          {generatedBatch&&<button type="button" disabled={busy} onClick={()=>void undoAIPages()}>Deshacer última generación de IA</button>}
+          <button type="button" className="project-auto-checklist" role="switch" aria-label="Pendientes automáticos" aria-checked={project?.autoChecklist!==false} disabled={!project||busy} onClick={toggleAutomaticChecklist} title="Controla la creación de nuevos pendientes. Los existentes siguen actualizándose y puedes agregar tareas manualmente."><span className="project-auto-label"><strong>Pendientes automáticos</strong><small>{project?.autoChecklist===false?'No agregar nuevos pendientes':'Agregar cuando falte contenido'}</small></span><span className="project-switch-track" aria-hidden="true"/></button><MenuPinSettings/></div>
       </div>
       <span className="project-save-state" role="status">{saved?'Guardado':'Sin guardar'}</span>
       <div className="project-name-anchor">

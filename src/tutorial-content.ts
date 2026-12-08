@@ -1,4 +1,4 @@
-export type TutorialTopicId='interfaz'|'plantillas'|'disena'|'organiza'|'interactivos'|'imagenes'|'tablas'|'importa'|'exporta'|'medios';
+export type TutorialTopicId='interfaz'|'ia'|'plantillas'|'disena'|'organiza'|'interactivos'|'imagenes'|'tablas'|'importa'|'exporta'|'medios';
 export type CatalogTab='pages'|'elements'|'containers';
 export interface TutorialTopic{id:TutorialTopicId;title:string;description:string;icon:string;duration:string}
 export interface TutorialStep{id:string;title:string;text:string;selector:string;on:'right'|'left'|'top'|'bottom';tab?:CatalogTab;example?:string}
@@ -9,6 +9,7 @@ const canvas='#scroll-container',tools='[data-tour="canvas-style-actions"]',work
 const element=(type:string)=>`#tab-elements .catalog-item[data-type="${type}"]`;
 export const TUTORIAL_TOPICS:TutorialTopic[]=[
  {id:'interfaz',title:'Recorrido general de la app',description:'Diseña, organiza tus pestañas, guarda todo en tu PC y llévalo a Brightspace. Con ejemplos.',icon:'dashboard',duration:'5 min'},
+ {id:'ia',title:'Diseña páginas con IA',description:'Conecta tu API, elige los roles y convierte tus materiales en páginas editables.',icon:'auto_awesome',duration:'2 min'},
  {id:'plantillas',title:'Usa plantillas',description:'Arrastra estructuras completas y configura el footer global.',icon:'web',duration:'1 min'},
  {id:'disena',title:'Diseña y edita',description:'Textos, hipervínculos, duplicado y separación entre elementos.',icon:'design_services',duration:'2 min'},
  {id:'organiza',title:'Organiza páginas y grupos',description:'Crea páginas en lote y mueve o duplica varios elementos.',icon:'select_all',duration:'2 min'},
@@ -20,7 +21,15 @@ export const TUTORIAL_TOPICS:TutorialTopic[]=[
  {id:'medios',title:'Incluye medios externos',description:'Videos, Canva, Gamma y ajuste de altura de los recursos.',icon:'perm_media',duration:'2 min'}
 ];
 export const TUTORIALS:Record<TutorialTopicId,TutorialDefinition>={
+ ia:{steps:[
+  step('ai-connect','Conecta tu API personal','Abre el menú del proyecto y elige AI control. En Agregar conexión, selecciona el proveedor, pega tu clave y pulsa Probar y conectar. La clave queda fuera del archivo del proyecto.',menu,'bottom'),
+  step('ai-roles','Elige quién hace cada tarea','Asigna diseño editorial digital, generación de imágenes o especialidad pedagógica. Cada rol tiene un responsable. Desde el botón de cada conexión, junto al menú, elige el modelo y el nivel disponible para cada rol.',menu,'bottom'),
+  example(step('ai-plan','Describe qué van a aprender','En Diseñar con IA, indica el tema, a quién va dirigido y qué debería poder hacer el estudiante. Deja la cantidad vacía para recibir una sugerencia o escribe de 1 a 20 páginas.',menu,'bottom'),'Para primer semestre, diseña dos páginas sobre refracción. Primero explica qué pasa con la luz al entrar en agua y después pide predecir su trayectoria.'),
+  example(step('ai-material','Decide qué verá el estudiante','Agrega archivos o enlaces. Consultar usa su contenido para diseñar. Insertar lo coloca en la página. Consultar e insertar hace ambas cosas. Los medios compatibles usan su bloque del Builder y los demás enlaces se abren desde la página.',canvas,'left'),'Usa tus apuntes como consulta e inserta un video de YouTube para que el grupo observe el experimento.'),
+  step('ai-accept','Revisa antes de insertar','En la vista previa, recorre cada página y comprueba las explicaciones, actividades y materiales. Si asignaste el rol de imágenes, puedes generar una ilustración. Al aceptar, las páginas aparecen en pestañas editables. Guarda el proyecto en tu PC para continuar después.',workspaces,'bottom')
+ ]},
  interfaz:{tab:'pages',steps:[
+  step('interface-ai','Diseño asistido con IA','En el menú del proyecto encontrarás AI control. Si quieres diseñar con tus propios materiales, el tutorial Diseña páginas con IA explica cómo conectar tu proveedor y revisar la propuesta.',menu,'bottom'),
   example(step('interface-help','Tu proyecto, de principio a fin','Diseña tus páginas, organízalas en las pestañas superiores, guarda el proyecto completo en tu PC y copia el código de cada página a Brightspace. Este recorrido señala los controles sin cambiar tu contenido.',menu,'bottom'),'Un curso: Bienvenida → Unidad 1 → Actividad. Las tres páginas se guardan juntas en un proyecto.'),
   example(step('interface-tabs','Empieza con una plantilla','Páginas ofrece diseños completos, incluido Ejemplo contenido. Arrastra una tarjeta al lienzo. Elementos añade bloques individuales y Medios incorpora videos u otros recursos.','[data-tour="catalog-tabs"]','bottom'),'Arrastra Ejemplo contenido y adapta sus títulos, imagen, pestañas y tarjetas a tu materia.'),
   example(step('interface-canvas','Edita el contenido','Haz un clic en un texto para editarlo con la herramienta de texto. Puedes elegir Título 1, Título 2, Párrafo 1 o Párrafo 2. Al pasar el cursor por un bloque aparecen sus controles para moverlo, duplicarlo o eliminarlo.',canvas,'left'),'Cambia «Título de la Página» por «Unidad 1: Células» y añade un párrafo con los objetivos.'),

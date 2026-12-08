@@ -5,6 +5,21 @@ export const layouts = ['reading','tabs','accordion','cards'] as const;
 export type Layout = typeof layouts[number];
 export interface DocumentPlan {layout:Layout; groups:string[][]}
 export const IMPORT_LIMITS = {files:5, fileBytes:5*1024*1024, totalBytes:12*1024*1024, characters:60000, blocks:180};
+export function readPlanningBlocks(input:unknown):Pick<SourceBlock,'id'|'kind'|'text'>[] {
+  if (!Array.isArray(input) || input.length === 0 || input.length > IMPORT_LIMITS.blocks)
+    throw new Error('Cantidad de bloques de documento inválida.');
+  const ids = new Set<string>();
+  let characters = 0;
+  return input.map(block => {
+    if (!block || typeof block.id !== 'string' || !/^d\d+b\d+$/.test(block.id) || ids.has(block.id) ||
+        typeof block.text !== 'string' || !['heading','text','table','image'].includes(block.kind))
+      throw new Error('Bloque de documento inválido.');
+    ids.add(block.id);
+    characters += block.text.length;
+    if (characters > IMPORT_LIMITS.characters) throw new RangeError('El documento es demasiado largo.');
+    return {id:block.id, kind:block.kind, text:block.text};
+  });
+}
 export const planSchema = {type:'object',properties:{proposals:{type:'array',minItems:4,maxItems:4,items:{type:'object',properties:{layout:{type:'string',enum:[...layouts]},groups:{type:'array',minItems:1,maxItems:16,items:{type:'array',minItems:1,items:{type:'string'}}}},required:['layout','groups'],additionalProperties:false}}},required:['proposals'],additionalProperties:false};
 
 export function validatePlans(value:unknown, ids:string[]):DocumentPlan[] {

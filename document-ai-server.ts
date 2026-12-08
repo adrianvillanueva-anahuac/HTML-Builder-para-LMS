@@ -1,5 +1,5 @@
 import type {Plugin} from 'vite';
-import {planSchema,validatePlans,IMPORT_LIMITS} from './src/document-plan';
+import {planSchema,readPlanningBlocks,validatePlans} from './src/document-plan';
 
 /** Development-only bridge; never expose an operator key on a public Vite server. */
 export function documentAIPlugin(config:Record<string,string>):Plugin{
@@ -20,14 +20,9 @@ export function documentAIPlugin(config:Record<string,string>):Plugin{
       busy=true;let timeout:ReturnType<typeof setTimeout>|undefined;
       try{
         let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>400000){send(413,{error:'Solicitud demasiado grande.'});return;}}
-        const body=JSON.parse(raw);const blocks=body.blocks;
-        if(body.consent!==true||!Array.isArray(blocks)||!blocks.length||blocks.length>IMPORT_LIMITS.blocks)throw new Error('invalid');
-        let chars=0;const ids=new Set<string>();
-        const safe=blocks.map((b:any)=>{
-          if(typeof b.id!=='string'||!/^d\d+b\d+$/.test(b.id)||ids.has(b.id)||typeof b.text!=='string'||!['heading','text','table','image'].includes(b.kind))throw new Error('invalid');
-          ids.add(b.id);chars+=b.text.length;return {id:b.id,kind:b.kind,text:b.text};
-        });
-        if(chars>IMPORT_LIMITS.characters)throw new Error('invalid');
+        const body=JSON.parse(raw);
+        if(body.consent!==true)throw new Error('invalid');
+        const safe=readPlanningBlocks(body.blocks);
         lastRequest=Date.now();count++;
         const abort=new AbortController();timeout=setTimeout(()=>abort.abort(),60000);
         const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${config.GEMINI_MODEL}:generateContent`,{
@@ -36,7 +31,7 @@ export function documentAIPlugin(config:Record<string,string>):Plugin{
         });
         if(!response.ok){const messages:Record<number,string>={400:'Modelo o configuración no compatibles. Revisa GEMINI_MODEL.',401:'La clave de Gemini no es válida.',403:'Gemini no autoriza esta clave, región o proyecto.',404:'El modelo configurado no está disponible.',429:'Gemini alcanzó su cuota. Espera o usa composición local.'};send(response.status,{error:messages[response.status]||'Gemini no está disponible. Intenta después o usa composición local.'});return;}
         const result=await response.json();const text=result.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('');
-        try{const plans=validatePlans(JSON.parse(text),[...ids]);send(200,{proposals:plans});}catch{send(502,{error:'Gemini devolvió una propuesta incompleta o incompatible. No se insertó contenido; usa composición local o reintenta.'});}
+        try{const plans=validatePlans(JSON.parse(text),safe.map(block=>block.id));send(200,{proposals:plans});}catch{send(502,{error:'Gemini devolvió una propuesta incompleta o incompatible. No se insertó contenido; usa composición local o reintenta.'});}
       }catch(error){send((error as Error).name==='AbortError'?504:400,{error:(error as Error).name==='AbortError'?'Gemini tardó más de 60 segundos. Puedes usar composición local.':'No se pudo procesar la solicitud o conectar con Gemini. Revisa la conexión y los límites.'});}
       finally{if(timeout)clearTimeout(timeout);busy=false;}
     });

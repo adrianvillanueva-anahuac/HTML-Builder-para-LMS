@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TUTORIAL_TOPICS,TUTORIALS} from './tutorial-content';
 test('cada tema tiene pasos únicos, completos y navegación consistente',()=>{
-  assert.equal(TUTORIAL_TOPICS.length,10);
-  assert.equal(new Set(TUTORIAL_TOPICS.map(topic=>topic.id)).size,10);
+  assert.ok(TUTORIAL_TOPICS.some(topic=>topic.id==='ia'));
+  assert.equal(new Set(TUTORIAL_TOPICS.map(topic=>topic.id)).size,Object.keys(TUTORIALS).length);
   const ids=new Set<string>();
   for(const topic of TUTORIAL_TOPICS){
     assert.ok(topic.title&&topic.description&&topic.icon&&topic.duration);

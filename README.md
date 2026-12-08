@@ -24,6 +24,8 @@ Herramienta de diseño instruccional basada en web (SPA estática desplegada en 
 
 ## Desarrollo Local y Verificación
 
+El piloto de **AI control** permite conectar claves personales de OpenAI y Google Gemini desde el menú del proyecto, elegir un modelo por función y revisar páginas editables antes de insertarlas. [Uso y configuración del servicio](docs/ai-control.md).
+
 ### Requisitos previos
 - **Node.js** 20 o superior.
 

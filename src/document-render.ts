@@ -13,7 +13,7 @@ export function documentImportPanelHTML():string{
     <ul data-doc-pending></ul><p data-doc-block-status role="status" aria-live="polite">Selecciona un archivo para comenzar.</p>
     <div class="doc-block-actions"><button type="button" class="doc-primary" data-doc-process disabled>Procesar</button><button type="button" data-doc-clear disabled>Quitar archivos</button></div>
     <p class="doc-format-help">Verás un previo antes de insertar. El resultado será editable con las herramientas del Builder, con un máximo de 35 elementos.</p>
-    <details class="doc-advanced"><summary>Diseño asistido por IA</summary><button type="button" data-open-document-import>Abrir opciones de Gemini</button></details>
+    <details class="doc-advanced"><summary>Diseño asistido por IA</summary><button type="button" data-open-document-import>Organizar el documento con IA</button></details>
   </div>`;
 }
 export function getDocumentImporterHTML():string{

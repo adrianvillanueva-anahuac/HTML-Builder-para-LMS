@@ -1,0 +1,158 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>AI control · prueba de claves propias</title>
+<button id="run">Verificar piloto de IA</button><pre id="result" role="status"></pre>
+<iframe id="app" src="./" title="Builder de prueba" style="width:100%;height:700px"></iframe>
+<script type="module">
+const run=document.querySelector('#run'),out=document.querySelector('#result'),frame=document.querySelector('#app');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn){for(let i=0;i<130;i++){const value=fn();if(value)return value;await wait(40);}throw Error('Tiempo de espera agotado');}
+run.onclick=async()=>{
+ run.disabled=true;out.textContent='';let n=0;
+ const w=frame.contentWindow,d=w.document,fetchOriginal=w.fetch;
+ const check=(ok,label)=>{if(!ok)throw Error(label);out.textContent+='PASS '+label+'\n';n++;};
+ const find=(el,text)=>Array.from(el?.querySelectorAll('button') || []).find(b=>!b.disabled&&b.textContent.trim().endsWith(text));
+ const dialog=()=>d.querySelector('dialog.ai-control-dialog[open]');
+ const click=async(scope,label)=>{const button=await until(()=>find(scope(),label));button.click();await wait(50);};
+ const fill=(el,value)=>{const proto=el instanceof w.HTMLTextAreaElement?w.HTMLTextAreaElement.prototype:el instanceof w.HTMLSelectElement?w.HTMLSelectElement.prototype:w.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,value);el.dispatchEvent(new w.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));};
+ const menu=async(label)=>{if(!d.querySelector('#project-file-menu.is-open'))d.querySelector('.project-menu-toggle').click();await click(()=>d.querySelector('#project-file-menu.is-open'),label);};
+ const close=()=>dialog().querySelector('[aria-label="Cerrar AI control"]').click();
+ const calls=[],personal=new Map(),sessionKey='builder.personal-ai.session.v1';
+ const originalSession=w.sessionStorage.getItem(sessionKey);
+ let ownsFixtureSession=false;
+ try{
+  if(originalSession && JSON.parse(originalSession).length)throw Error('Abre esta prueba en una sesión de navegador vacía.');
+  ownsFixtureSession=true;
+  w.fetch=async(url,opts)=>{
+   if(!String(url).includes('/__ai-control/'))return fetchOriginal.call(w,url,opts);
+   const action=String(url).split('/').pop(),args=JSON.parse(opts.body);
+   if(action==='connect'){
+    if(args.key==='invalid')return w.Response.json({error:'Clave de prueba rechazada'},{status:401});
+    if(!['fixture-openai','fixture-gemini'].includes(args.key))throw Error('Esta prueba solo admite sus credenciales simuladas.');
+    const token='session-'+args.provider,models=args.provider==='openai'?[{id:'gpt-5',kind:'text',levels:['auto','low','high']},{id:'gpt-5.2',kind:'text',levels:['auto','low','high']},{id:'gpt-image-1',kind:'image',levels:['auto','fine']}]:[{id:'gemini-2.5-flash',kind:'text',levels:['auto','high']}];
+    personal.set(token,models);return w.Response.json({token,models});
+   }
+   const token=opts.headers.Authorization?.slice(7);
+   if(!personal.has(token))return w.Response.json({error:'Conexión expirada'},{status:410});
+   if(action==='status')return w.Response.json({models:personal.get(token)});
+   if(action==='disconnect'){personal.delete(token);return w.Response.json({ok:true});}
+   calls.push({token,...args});
+   if(args.task==='read-link')return w.Response.json({mime:'text/html',content:'<article><p>El prisma separa colores.</p></article>'});
+   if(args.task==='outline'){
+    const count=args.count??3;
+    const pages=Array.from({length:count},(_,i)=>({title:'Óptica '+(i+1),goal:'Comparar prismas.',practice:'Predecir un resultado.',materials:i?[]:(args.materials||[]).filter(s=>s.insert).map(s=>s.id)}));
+    return w.Response.json({reason:'Separar la observación, el modelo y la aplicación.',pages});
+   }
+   if(args.task==='image')return w.Response.json({mime:'image/png',bytes:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBzUAAAAASUVORK5CYII='});
+   if(args.task==='document')return w.Response.json({proposals:['reading','tabs','accordion','cards'].map(layout=>({layout,groups:[args.blocks.map(b=>b.id)]}))});
+   return w.Response.json({review:'Se comprobó la actividad contra el objetivo.',pages:Array.from({length:args.count},(_,i)=>({title:'Óptica '+(args.start+i+1),layout:i?'tabs':'reading',sections:[{heading:'Observación',text:'Compara el prisma y la lente.'}, {heading:'Datos',text:'Valores de ejemplo',table:[['Medio','Índice'],['Aire','1']]}, {heading:'Pregunta',text:'Predice la trayectoria.',format:'callout'}]}))});
+  };
+  await until(()=>w.initNestedDropzones&&d.querySelector('.project-welcome button'));d.querySelector('.project-welcome button').click();await wait(120);
+  await menu('AI control');await until(dialog);
+  const form=()=>dialog().querySelector('form');
+  fill(form().querySelector('input:not([type=password])'),'Editorial personal');form().querySelector('[type=password]').value='invalid';
+  await click(form,'Probar y conectar');check(!!dialog().querySelector('[role=alert]')&&!d.querySelector('.ai-connection-buttons button'),'Una clave inválida no crea una conexión');
+  form().querySelector('[type=password]').value='fixture-openai';await click(form,'Probar y conectar');await until(()=>dialog().querySelector('.ai-role'));
+  await click(dialog,'Asignar todas las compatibles');check(dialog().querySelectorAll('input:checked').length===3,'Una conexión puede asumir todos sus roles compatibles');
+  const modelSelect=dialog().querySelector('.ai-role select');fill(modelSelect,'gpt-5.2');
+  fill(dialog().querySelector('[aria-label="Ajuste de Diseño editorial digital"]'),'low');
+  fill(dialog().querySelector('[aria-label="Ajuste de Generador de imágenes"]'),'fine');
+  await click(dialog,'Agregar conexión');fill(form().querySelector('select'),'gemini');fill(form().querySelector('input:not([type=password])'),'Aula personal');
+  form().querySelector('[type=password]').value='fixture-gemini';await click(form,'Probar y conectar');await until(()=>dialog().querySelector('.ai-role'));
+  const rows=dialog().querySelectorAll('.ai-role');check(rows[2].querySelector('input').disabled,'Una conexión de texto no puede asumir imágenes');
+  rows[1].querySelector('input').click();await until(()=>dialog().querySelector('.ai-transfer'));check(!rows[1].querySelector('input').checked,'El cambio de responsable requiere elegir Mover');
+  await click(dialog,'Mover funciones');fill(dialog().querySelector('[aria-label="Ajuste de Especialista pedagógico"]'),'high');close();
+  await until(()=>!dialog());check(d.querySelectorAll('.ai-connection-buttons button').length===2,'La barra muestra un acceso por conexión personal');
+  d.querySelector('[aria-label="Ajustes de Editorial personal"]').click();await until(dialog);
+  check(dialog().querySelectorAll('input:checked').length===2&&dialog().querySelector('.ai-role select').value==='gpt-5.2','El acceso rápido conserva el modelo y solo sus dos roles');
+  await click(dialog,'Diseñar con IA');await until(()=>dialog().querySelector('.ai-designer'));
+  fill(dialog().querySelector('textarea'),'Explica la refracción.');
+  const qty=dialog().querySelector('input[type=number]');
+  check(qty.value===''&&qty.max==='20','La cantidad empieza en automático y admite hasta 20');
+  fill(qty,'21');check(dialog().querySelector('.ai-designer .ai-primary').disabled,'Rechaza más de 20 antes de generar');
+  fill(qty,'20');await click(dialog,'Generar vista previa');await until(()=>dialog().querySelector('.ai-page-preview'));
+  check(dialog().querySelectorAll('.ai-page-list button').length===20&&calls.filter(c=>c.task==='pages'&&c.phase==='review').length===10,'Veinte páginas revisadas en diez tramos');
+  fill(qty,'');await click(dialog,'Sugerir páginas');await until(()=>dialog().querySelector('.ai-suggested-plan'));
+  check(dialog().querySelector('.ai-suggested-plan').textContent.includes('3 páginas')&&!dialog().querySelector('.ai-page-preview'),'La IA sugiere y justifica la cantidad antes de desarrollar');
+  await click(dialog,'Desarrollar páginas propuestas');await until(()=>dialog().querySelector('.ai-page-preview'));
+  check(dialog().querySelectorAll('.ai-page-list button').length===3,'Se desarrollan las tres páginas sugeridas');
+  fill(qty,'2');
+  const files=new w.DataTransfer();files.items.add(new w.File(['Medición óptica de consulta'],'Datos.txt'));files.items.add(new w.File(['original-reservado'],'Ficha.txt'));
+  const upload=dialog().querySelector('input[type=file]');upload.files=files.files;upload.dispatchEvent(new w.Event('change',{bubbles:true}));await until(()=>dialog().querySelectorAll('.ai-material').length===2);
+  fill(dialog().querySelectorAll('.ai-material select')[1],'insert');
+  await click(dialog,'Agregar enlace');fill(dialog().querySelector('.ai-material input[type=url]'),'https://example.edu/optica');
+  await click(dialog,'Agregar enlace');
+  const videoInput=dialog().querySelector('.ai-material:last-of-type');
+  const videoURL='https://youtu.be/L6_3H0Gaetc?t=47';
+  fill(videoInput.querySelector('input[type=url]'),videoURL);
+  fill(videoInput.querySelector('input:not([type=url])'),'Tutorial de Brightspace');
+  fill(videoInput.querySelector('select'),'insert');
+  calls.length=0;
+  await click(dialog,'Generar vista previa');await until(()=>dialog().querySelector('.ai-page-preview'));
+  const ops=calls.filter(c=>c.task!=='read-link');
+  check(ops[0].role==='pedagogy'&&ops[0].level==='high'&&ops[1].phase==='review'&&ops[1].draft.pages.length===2&&ops[2].model==='gpt-5.2'&&ops[3].phase==='review'&&ops[3].draft.length===2,'Cada rol recibe su borrador y lo revisa con su modelo y nivel');
+  check(JSON.stringify(ops).includes('El prisma separa colores')&&JSON.stringify(ops).includes('Medición óptica de consulta')&&!JSON.stringify(ops).includes('original-reservado'),'Solo los materiales de consulta llegan al modelo');
+  check(!!dialog().querySelector('.ai-page-preview [data-type=tabla_dinamica]')&&!!dialog().querySelector('.ai-page-preview [data-type=cuadro_naranja]'),'La vista previa contiene tabla y destacado nativos');
+  const player='.embed-result iframe';
+  const previewVideo=dialog().querySelector('.ai-page-preview [data-type=embed_youtube]');
+  check(previewVideo?.querySelector(player)?.src.endsWith('/embed/L6_3H0Gaetc?start=47')&&previewVideo.querySelector('a').href===videoURL,'La vista previa inserta el video de YouTube con su minuto de inicio y acceso al original');
+  check(d.querySelectorAll('.project-tab').length===1,'La vista previa deja intacto el proyecto');
+  dialog().querySelector('.ai-page-illustration').open=true;
+  await click(dialog,'Generar una ilustración');await until(()=>dialog().querySelector('.ai-generated-art'));
+  check(calls.at(-1).role==='images'&&calls.at(-1).level==='fine'&&calls.at(-1).model==='gpt-image-1','La ilustración usa su modelo y su calidad');
+  const asset='https://raw.githubusercontent.com/adrianvillanueva-anahuac/HTML-Builder-para-LMS/main/public/imagenes/titulos/Fondo_naranja_escolar.png';
+  fill(dialog().querySelector('.ai-image-form input[type=url]'),asset);fill(dialog().querySelector('.ai-image-form input:not([type=url])'),'Un prisma dispersa la luz.');await click(dialog,'Vincular a la página');
+  await click(dialog,'Aceptar e insertar 2 páginas');await until(()=>!dialog());
+  check(d.querySelectorAll('.project-tab').length===3&&d.querySelector('#canvas .editable-text').textContent.includes('Óptica'),'Las páginas aceptadas entran como bloques editables');
+  const exported=w.generateExportHTML(false);check(exported.includes('Compara el prisma')&&exported.includes(asset)&&!/fixture-openai|session-gemini|AI control/.test(exported),'El HTML de alumnos conserva el contenido y la URL de imagen y excluye las conexiones');
+  check(exported.includes('https://example.edu/optica')&&exported.includes('download="Ficha.txt"')&&exported.includes(btoa('original-reservado'))&&!exported.includes('Datos.txt'),'Exporta el enlace y el archivo original elegidos para el estudiante');
+  const exportedDoc=new DOMParser().parseFromString(exported,'text/html');
+  check([...exportedDoc.querySelectorAll('iframe')].some(el=>el.src.includes('/embed/L6_3H0Gaetc')&&new URL(el.src).searchParams.get('start')==='47')&&[...exportedDoc.links].some(el=>el.href===videoURL),'La exportación para Brightspace conserva el reproductor y el enlace original');
+  const {renderAIPage}=await import('./src/ai-page-render.ts');
+  const densePage={title:'Comparación',sections:Array.from({length:15},(_,i)=>({heading:'Sección '+i,text:'Observa y explica.'})),image:{url:asset,alt:'Un prisma'},resources:[{id:'a',name:'Fuente',href:'https://example.edu/optica'}]};
+  check(['reading','tabs','accordion','cards'].every(layout=>renderAIPage({...densePage,layout}).querySelectorAll('.lms-element').length<=35),'Las cuatro composiciones respetan 35 elementos con 15 secciones, ilustración y materiales');
+  const mediaResources=Array.from({length:24},(_,i)=>({id:'video'+i,name:'Tutorial '+i,href:videoURL+'&index='+i}));
+  const crowded=renderAIPage({...densePage,layout:'reading',resources:[...mediaResources,...densePage.resources]});
+  check(crowded.querySelectorAll('.lms-element').length===35&&crowded.querySelector('[data-type=embed_youtube]')&&mediaResources.every(r=>[...crowded.querySelectorAll('a')].some(a=>a.href===r.href)),'Al llegar a 35 elementos se conservan todos los materiales de la página');
+  const imagePage=renderAIPage({title:'Prisma',layout:'reading',sections:[densePage.sections[0]],resources:[{id:'p',name:'Prisma de vidrio',href:asset}]});
+  check(imagePage.querySelector('[data-type=imagen_suelta] .image-wrapper img')?.alt==='Prisma de vidrio','Las imágenes enlazadas entran como Imagen Dinámica con su nombre');
+  const stored=w.sessionStorage.getItem('builder.personal-ai.session.v1');check(!/fixture-openai|fixture-gemini/.test(stored),'La pestaña no persiste las claves personales');
+  let fileText;
+  const createURL=w.URL.createObjectURL,anchorClick=w.HTMLAnchorElement.prototype.click;
+  try{
+   w.URL.createObjectURL=function(blob){if(blob.type==='application/json')fileText=blob.text();return createURL.call(this,blob);};
+   w.HTMLAnchorElement.prototype.click=function(){if(!this.download.endsWith('.lmsproject'))return anchorClick.call(this);};
+   await menu('Guardar');const input=await until(()=>d.querySelector('.project-name-form input'));fill(input,'Óptica piloto');input.form.requestSubmit();
+   await until(()=>d.querySelector('.project-prompt'));await click(()=>d.querySelector('.project-prompt'),'Sí, el archivo se descargó');
+   fileText=await fileText;
+   check(JSON.parse(fileText).aiRoles.images.level==='fine'&&!/fixture-openai|fixture-gemini|session-openai|session-gemini/.test(fileText),'Guardar en PC conserva los ajustes y excluye claves y sesiones');
+  }finally{w.URL.createObjectURL=createURL;w.HTMLAnchorElement.prototype.click=anchorClick;}
+  await menu('Deshacer última generación de IA');await click(()=>d.querySelector('.project-prompt'),'Continuar');await until(()=>d.querySelectorAll('.project-tab').length===1);
+  check(true,'Deshacer quita las dos páginas y conserva la original');
+  w.insertTemplate('document_importer');d.querySelector('[data-open-document-import]').click();d.querySelector('[data-example]').click();
+  await until(()=>!d.querySelector('[data-ai]').disabled);d.querySelector('[data-consent]').click();d.querySelector('[data-ai]').click();await until(()=>d.querySelectorAll('.doc-choice').length===4);
+  check(calls.at(-1).task==='document'&&calls.at(-1).model==='gpt-5.2'&&calls.at(-1).level==='low'&&!JSON.stringify(calls.at(-1).blocks).includes('<p>'),'Las cuatro propuestas del importador usan la asignación editorial y solo envían bloques de texto');
+  d.querySelector('.document-import-dialog [data-close]').click();
+  for(const label of ['Aula personal','Editorial personal']){
+   d.querySelector('[aria-label="Ajustes de '+label+'"]').click();await until(dialog);await click(dialog,'Desconectar');await click(dialog,'Confirmar desconexión');await until(()=>dialog()?.querySelector('#ai-control-title')?.textContent==='AI control');close();await until(()=>!dialog());
+  }
+  check(personal.size===0&&!d.querySelector('.ai-connection-buttons button'),'Desconectar revoca las sesiones y retira los accesos');
+  const fileClick=w.HTMLInputElement.prototype.click;
+  try{
+   w.HTMLInputElement.prototype.click=function(){if(this.type!=='file')return fileClick.call(this);
+    const dt=new w.DataTransfer();dt.items.add(new w.File([fileText],'Óptica piloto.lmsproject',{type:'application/json'}));this.files=dt.files;this.dispatchEvent(new w.Event('change'));};
+   await menu('Abrir proyecto o HTML');await until(()=>d.querySelector('.project-prompt'));await click(()=>d.querySelector('.project-prompt'),'Continuar');
+   await until(()=>d.querySelector('.project-prompt'));await click(()=>d.querySelector('.project-prompt'),'Descartar y abrir proyecto');
+  }finally{w.HTMLInputElement.prototype.click=fileClick;}
+  await until(()=>d.querySelectorAll('.project-tab').length===3);await menu('AI control');await until(()=>dialog()?.querySelector('form'));
+  const savedMedia=d.querySelector('#canvas [data-type=embed_youtube]');
+  check(savedMedia?.querySelector('.embed-input')?.value.includes('start=47')&&savedMedia.querySelector('a').href===videoURL,'Reabrir el proyecto recupera el bloque de video editable');
+  form().querySelector('[type=password]').value='fixture-openai';await click(form,'Probar y conectar');await until(()=>dialog().querySelector('.ai-role select'));
+  check(dialog().querySelector('.ai-role select').value==='gpt-5.2'&&dialog().querySelector('[aria-label="Ajuste de Diseño editorial digital"]').value==='low','Reabrir y reconectar recupera los roles, modelos y niveles del archivo');
+  await click(dialog,'Desconectar');await click(dialog,'Confirmar desconexión');close();
+  out.textContent+='TOTAL: '+n+' / FAIL: 0';
+ }catch(e){out.textContent+='FAIL '+e.stack;}finally{
+  w.fetch=fetchOriginal;run.disabled=false;
+  if(ownsFixtureSession){if(originalSession===null)w.sessionStorage.removeItem(sessionKey);else w.sessionStorage.setItem(sessionKey,originalSession);}
+ }
+};
+</script></html>
+

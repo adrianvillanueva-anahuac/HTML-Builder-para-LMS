@@ -3,6 +3,7 @@ import {extractDocument} from './document-extract';
 import {checkExtraction,duplicateCount,localPlans,validatePlans,IMPORT_LIMITS,type ExtractedDocument,type DocumentPlan,type SourceBlock} from './document-plan';
 import {renderDocumentPlan,documentImportPanelHTML} from './document-render';
 import {escapeHtml} from './html-sanitize';
+import {getConnections,projectRoles,runRole} from './ai-control-client';
 
 let active:HTMLDialogElement|null=null;
 const descriptions=[['Lectura continua','Recorrido completo en una columna.'],['Pestañas temáticas','Secciones consultables dentro de una misma página.'],['Acordeones','Despliega cada sección cuando la necesites.'],['Fichas','Compara secciones en una cuadrícula adaptable.']];
@@ -26,7 +27,15 @@ export function openDocumentImport(target:HTMLElement, initialFiles?:File[], pre
   document.body.append(dialog);dialog.showModal();
   const q=<T extends HTMLElement>(s:string)=>dialog.querySelector<T>(s)!;
   const status=q('.doc-status');
-  const setBusy=(value:boolean)=>{busy=value;dialog.setAttribute('aria-busy',String(value));q<HTMLInputElement>('[data-files]').disabled=value;q<HTMLButtonElement>('[data-example]').disabled=value;q<HTMLButtonElement>('[data-local]').disabled=value||!blocks.length;q<HTMLButtonElement>('[data-ai]').disabled=value||!blocks.length;q<HTMLButtonElement>('[data-insert]').disabled=value||selected<0;};
+  const assigned=projectRoles().editorial;
+  const provider=assigned?.name || 'Gemini';
+  const missingRole=!assigned && (getConnections().length>0 || Object.keys(projectRoles()).length>0);
+  if(assigned || missingRole){
+    q('.doc-consent span').textContent=missingRole?'Asigna Diseño editorial digital en AI control para generar propuestas con tu clave.':'Autorizo enviar a '+provider+' el texto y los identificadores de los bloques. El modelo '+assigned!.model+' hará dos solicitudes con mi conexión personal para preparar y revisar las propuestas.';
+    q('[data-ai]').textContent=missingRole?'Asignación editorial pendiente':'Generar 4 propuestas con '+provider;
+    q<HTMLInputElement>('[data-consent]').disabled=missingRole;
+  }
+  const setBusy=(value:boolean)=>{busy=value;dialog.setAttribute('aria-busy',String(value));q<HTMLInputElement>('[data-files]').disabled=value;q<HTMLButtonElement>('[data-example]').disabled=value;q<HTMLButtonElement>('[data-local]').disabled=value||!blocks.length;q<HTMLButtonElement>('[data-ai]').disabled=value||!blocks.length||missingRole;q<HTMLButtonElement>('[data-insert]').disabled=value||selected<0;};
   const cleanup=()=>{if(closed)return;closed=true;controller.abort();dialog.remove();active=null;documents=[];blocks=[];plans=[];previous?.isConnected&&previous.focus();};
   dialog.addEventListener('close',cleanup,{once:true});const close=()=>{dialog.close();cleanup();};dialog.addEventListener('cancel',event=>{event.preventDefault();close();});q('[data-close]').onclick=close;
   q('[data-close-preview]').onclick=()=>{q('[data-full-preview]').hidden=true;q('[data-full-preview-body]').replaceChildren();};
@@ -55,9 +64,14 @@ export function openDocumentImport(target:HTMLElement, initialFiles?:File[], pre
   q('[data-local]').onclick=()=>{if(!busy&&blocks.length){clearPlans();showPlans(localPlans(blocks).filter(plan=>plan.layout==='reading'),'conversión local, sin IA ni envío');}};
   q('[data-ai]').onclick=async()=>{
     if(busy||!blocks.length)return;
-    if(!q<HTMLInputElement>('[data-consent]').checked){status.textContent='Autoriza el envío del texto a Gemini o utiliza composición local.';return;}
-    clearPlans();setBusy(true);status.textContent='Gemini está organizando el contenido. Puedes cancelar cerrando este diálogo.';
+    if(!q<HTMLInputElement>('[data-consent]').checked){status.textContent='Autoriza el envío del texto a '+provider+' o utiliza composición local.';return;}
+    clearPlans();setBusy(true);status.textContent=provider+' está organizando el contenido. Puedes cancelar cerrando este diálogo.';
     try{
+      if(assigned){
+        const result=await runRole(assigned,'editorial',{task:'document',blocks:blocks.map(({id,kind,text})=>({id,kind,text}))},controller.signal);
+        if(!closed)showPlans(validatePlans(result,blocks.map(b=>b.id)),provider);
+        return;
+      }
       const response=await fetch(`${import.meta.env.BASE_URL}__document-ai`,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,blocks:blocks.map(({id,kind,text})=>({id,kind,text}))})});
       if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('Gemini requiere el servidor local configurado. En esta versión publicada usa composición local.');
       const result=await response.json();if(!response.ok)throw new Error(result.error||'No fue posible generar propuestas.');
@@ -86,6 +100,7 @@ export function setupDocumentImport(){
     const state={files:[] as File[],connecting:false};pendingImports.set(target,state);
     const q=<T extends HTMLElement>(s:string)=>target.querySelector<T>(s)!;
     const surface=q('[data-doc-drop]'),status=q('[data-doc-block-status]'),input=q<HTMLInputElement>('[data-doc-file-input]');
+    const options=target.querySelector('[data-open-document-import]');if(options)options.textContent='Organizar el documento con IA';
     const refresh=()=>{
       q('[data-doc-pending]').replaceChildren();
       state.files.forEach(file=>{const li=document.createElement('li');const extension=file.name.split('.').pop()?.toUpperCase();li.textContent=`${file.name} · ${extension} · ${(file.size/1024).toFixed(1)} KB`;q('[data-doc-pending]').append(li);});
