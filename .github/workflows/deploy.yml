@@ -39,7 +39,7 @@ jobs:
         run: npm test
       - name: Build
         env:
-          VITE_AI_CONTROL_URL: ${{ vars.VITE_AI_CONTROL_URL }}
+          VITE_AI_CONTROL_URL: ${{ vars.VITE_AI_CONTROL_URL || (github.repository == 'adrianvillanueva-anahuac/HTML-Builder-para-LMS' && 'https://builder-lms-ia.onrender.com/__ai-control') || '' }}
         run: npm run build
       - name: Upload Pages artifact
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))
