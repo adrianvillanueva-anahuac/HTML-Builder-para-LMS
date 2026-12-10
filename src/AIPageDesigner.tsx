@@ -4,7 +4,7 @@ import {runRole} from './ai-control-client';
 import {publicIllustration, renderAIPage, type PageIllustration, type PageProposal} from './ai-page-render';
 import {DesignMaterials} from './AIDesignMaterials';
 import {prepareMaterials, type MaterialInput, type PageResource, type PreparedMaterials} from './ai-design-materials';
-import {designBatchSize,designPageCount, type DesignOutline} from './ai-design-plan';
+import {readOutline,designBatchSize,designPageCount, type DesignOutline} from './ai-design-plan';
 import {planStudyPages, writeStudyPages} from './ai-design-workflow';
 
 function PagePreview({page}:{page:PageProposal}) {
@@ -70,11 +70,27 @@ export function AIPageDesigner({routing,onInsert}:{routing:AIRouting;onInsert:(p
   const reader=textChoice||routing.images;
   const readerRole=routing.pedagogy?'pedagogy':routing.editorial?'editorial':'images';
   const countError=invalidNumber || (!!quantity && (!Number.isInteger(Number(quantity))||Number(quantity)<1||Number(quantity)>maxDesignPages));
-  function clearPreview(){
+  const [comment,setComment]=useState(''),[fragment,setFragment]=useState('');
+  const scope=useRef<number[]>([]);
+  async function revise(){
+    if(!suggestion||!textChoice||work.current||!comment.trim())return;
+    const job=new AbortController();work.current=job;setBusy(true);setError('');
+    try{
+      const reply=await runRole(textChoice,readerRole,{task:'outline',phase:'review',brief:brief.trim()||'Revisa la propuesta pedagógica.',count:fragment?suggestion.outline.pages.length:null,materials:suggestion.material.sources,draft:suggestion.outline,feedback:comment,fragment},job.signal);
+      job.signal.throwIfAborted();
+      const outline=readOutline(reply,fragment?suggestion.outline.pages.length:null,suggestion.material.sources);
+      if(fragment){
+        if(!scope.current.includes(-1))outline.reason=suggestion.outline.reason;
+        outline.pages=outline.pages.map((step,i)=>scope.current.includes(i)?{...step,materials:suggestion.outline.pages[i].materials}:suggestion.outline.pages[i]);
+      }
+      setSuggestion({...suggestion,outline});setComment('');setFragment('');setNotice('Propuesta actualizada.');
+    }catch(e){if(!job.signal.aborted)setError((e as Error).message);}finally{work.current=null;setBusy(false);}
+  }
+  function clearPreview(){setComment('');setFragment('');
     setPages([]);setSuggestion(null);setPending({});setReason('');setReviews([]);setTab(0);setBatch(n=>n+1);setNotice('');setError('');
   }
   function prepare(signal:AbortSignal){
-    return prepareMaterials(items,url=>runRole(reader!,readerRole,{task:'read-link',url},signal),signal);
+    return prepareMaterials(items,signal,textChoice?async source=>{const reply=await runRole(textChoice,readerRole,{task:'research',brief:brief||'Diseño pedagógico',source},signal);return reply.evidence;}:undefined);
   }
   async function generate(){
     if(work.current||countError||(!brief.trim()&&!items.length))return;
@@ -103,14 +119,17 @@ export function AIPageDesigner({routing,onInsert}:{routing:AIRouting;onInsert:(p
   const recipients=[...new Set([routing.pedagogy?.name,routing.editorial?.name].filter(Boolean))].join(' y ');
   return <div className="ai-designer">
     {textChoice&&<><label>¿Qué quieres enseñar?<textarea value={brief} disabled={busy} onChange={e=>{clearPreview();setBrief(e.target.value);}} maxLength={maxBriefLength} rows={3} placeholder="Compara dos fuentes históricas con estudiantes de primer semestre."/></label>
-      <label className="ai-page-count">Páginas nuevas<input type="number" inputMode="numeric" min={1} max={maxDesignPages} step={1} disabled={busy} value={quantity} placeholder="Automático" aria-invalid={countError} aria-describedby="ai-count-help" onChange={e=>{
+      <div className="ai-count-row"><label className="ai-page-count">Páginas nuevas<input type="number" inputMode="numeric" min={1} max={maxDesignPages} step={1} disabled={busy} value={quantity} placeholder="Automático" aria-invalid={countError} aria-describedby="ai-count-help" onChange={e=>{
         clearPreview();setQuantity(e.target.value);setInvalidNumber(e.target.validity.badInput);
       }}/></label>
-      <small id="ai-count-help">{countError?'Escribe un número entero entre 1 y 20.':'Deja el campo vacío para que la IA sugiera cuántas páginas necesita el contenido (máximo 20).'}</small></>}
-    <DesignMaterials items={items} disabled={busy||imageBusy} onChange={next=>{clearPreview();setItems(next);}}/>
-    {textChoice?<><small>Al generar, se envían a {recipients} la indicación, el texto de consulta y los nombres de los recursos para insertar. El plan y las páginas pasan por un borrador y una revisión. Cada solicitud usa el saldo de la conexión asignada.</small>
-      {suggestion&&<section className="ai-suggested-plan"><h3>Propuesta de {suggestion.outline.pages.length} {suggestion.outline.pages.length===1?'página':'páginas'}</h3><p>{suggestion.outline.reason}</p>
-        <ol>{suggestion.outline.pages.map((s,i)=><li key={i}><strong>{s.title}</strong> · {s.goal}</li>)}</ol>
+      <small id="ai-count-help">{countError?'Escribe un número entero entre 1 y 20.':'Deja el campo vacío para que la IA sugiera cuántas páginas necesita el contenido (máximo 20).'}</small></div></>}
+    <DesignMaterials processed={!!suggestion||pages.length>0} items={items} disabled={busy||imageBusy} onChange={next=>{clearPreview();setItems(next);}}/>
+    {textChoice?<><small>Al generar, se envían a {recipients} la indicación, el texto de consulta y los nombres de los recursos para insertar. El plan y las páginas pasan por un borrador y una revisión. La ampliación y la revisión de notas con faltantes pueden usar búsqueda web del proveedor. Cada solicitud usa el saldo de la conexión asignada.</small>
+      {suggestion&&<section className="ai-suggested-plan"><div className="ai-selectable" onPointerUp={e=>{const s=window.getSelection();if(s?.rangeCount&&e.currentTarget.contains(s.getRangeAt(0).commonAncestorContainer)){const range=s.getRangeAt(0);scope.current=Array.from((e.currentTarget as HTMLElement).querySelectorAll('[data-scope]')).filter(n=>range.intersectsNode(n)).map(n=>Number(n.getAttribute('data-scope')));setFragment(s.toString().trim());}}}><h3>Propuesta de {suggestion.outline.pages.length} {suggestion.outline.pages.length===1?'página':'páginas'}</h3><p data-scope={-1}>{suggestion.outline.reason}</p>
+        <ol>{suggestion.outline.pages.map((s,i)=><li key={i} data-scope={i}><strong>{s.title}</strong> · {s.goal}</li>)}</ol></div>
+        <label>Comentario sobre {fragment?'el fragmento seleccionado':'toda la propuesta'}{fragment&&<q>{fragment}</q>}<textarea value={comment} maxLength={2000} disabled={busy} onChange={e=>setComment(e.target.value)} placeholder="Selecciona un fragmento o comenta la secuencia completa."/></label>
+        {fragment&&<button type="button" onClick={()=>setFragment('')}>Comentar toda la propuesta</button>}
+        <button type="button" disabled={busy||!comment.trim()} onClick={()=>void revise()}>Aplicar comentario</button>
         <small>Desarrollar y revisar estas páginas usa {2*Math.ceil(suggestion.outline.pages.length/designBatchSize)} solicitudes adicionales.</small></section>}
       <div className="ai-action-row"><button type="button" className="ai-primary" disabled={busy||countError||(!brief.trim()&&!items.length)} onClick={()=>void generate()}>{busy?'Generando…':suggestion?'Desarrollar páginas propuestas':quantity===''?'Sugerir páginas':'Generar vista previa'}</button>
       {busy&&<button type="button" onClick={()=>work.current?.abort()}>Cancelar generación</button>}</div></>:

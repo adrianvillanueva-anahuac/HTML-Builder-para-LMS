@@ -56,3 +56,25 @@ export function resourceMedia(url:URL):ResourceMedia|null {
       return /\.(?:png|jpe?g|gif|webp|avif|svg)$/i.test(url.pathname) ? {type:'imagen_suelta',src:url.href} : null;
   }
 }
+
+export function parseMediaInput(value:string){
+  let href=value.trim(), title='';
+  if(href.startsWith('<')){
+    const fragment=document.createElement('template');
+    fragment.innerHTML=href;
+    const node=fragment.content.querySelector('iframe[src],img[src],a[href]');
+    if(!node)return null;
+    href=node.getAttribute('src')||node.getAttribute('href')||'';
+    title=node.getAttribute('title')||node.getAttribute('alt')||fragment.content.querySelector('a[href]')?.textContent||'';
+  }
+  try{
+    const url=new URL(href),media=resourceMedia(url);
+    if(!media)return null;
+    const slug=url.pathname.split('/').filter(Boolean).pop()||'';
+    const pathTitle=media.type==='imagen_suelta'?slug.replace(/\.[^.]+$/,''):
+      /\/(3d-models|docs)\//.test(url.pathname)?slug.replace(/-[a-z0-9]{10,32}$/i,''):
+      media.type==='embed_genially'&&url.pathname.split('/').length>2?slug:'';
+    title=title.trim()||url.searchParams.get('title')||decodeURIComponent(pathTitle).replace(/[-_]/g,' ');
+    return {href:url.href,title:title.trim().slice(0,240)};
+  }catch{return null;}
+}

@@ -75,7 +75,7 @@ export function setupBuilderTextSessions(){
  if(installed)return;installed=true;
  document.body.classList.add('builder-selection-guard');
  if(!window.currentEditableText?.isContentEditable)document.getSelection()?.removeAllRanges();
- document.addEventListener('selectstart',event=>{const target=event.target instanceof Element?event.target:event.target instanceof Node?event.target.parentElement:null;if(!target?.closest('[contenteditable=true],input,textarea'))event.preventDefault();},true);
+ document.addEventListener('selectstart',event=>{const target=event.target instanceof Element?event.target:event.target instanceof Node?event.target.parentElement:null;if(!target?.closest('[contenteditable=true],input,textarea,.ai-selectable'))event.preventDefault();},true);
  let previousEditor: HTMLElement | null = null;
  let previousHeight: string | undefined;
  const sync = () => {

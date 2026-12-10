@@ -5,6 +5,7 @@ import {discoverModels, imageReply, ProviderError, textReply} from './ai-control
 import {maxBriefLength, maxDesignPages, providerNames, readPages, type AILevel, type AIModel, type AIProvider} from './src/ai-control-model';
 import {layouts, readPlanningBlocks, validatePlans} from './src/document-plan';
 import {designBatchSize, designPageCount, readDesignSources, readOutline} from './src/ai-design-plan';
+import {researchMaterial} from './ai-control-providers';
 import {documentEditorialReview, outlineInstructions, pageInstructions, visualInstructions} from './ai-design-instructions';
 import {readPublicDesignLink} from './ai-design-links';
 
@@ -102,6 +103,10 @@ export function createAIControlService(appOrigin?:string) {
           return;
         }
         if(typeof body.brief!=='string'||!body.brief.trim()||body.brief.length>maxBriefLength)throw new ProviderError(400,'Escribe una indicación de hasta 12 000 caracteres.');
+        if(body.task==='research'){
+          if(role==='images'||typeof body.source!=='string'||body.source.length>65000)throw new ProviderError(400,'Revisa el material para investigar.');
+          send(200,{evidence:await researchMaterial(provider,key,model.id,body.brief,body.source,signal)});return;
+        }
         let materials;
         try {materials=readDesignSources(body.materials);} catch(error){throw new ProviderError(400,(error as Error).message);}
         if(body.task==='image' && role==='images') {
@@ -122,8 +127,8 @@ export function createAIControlService(appOrigin?:string) {
             count=designPageCount(body.count);
             if(revision)previous=readOutline(body.draft,count,materials);
           } catch(error){throw new ProviderError(400,(error as Error).message);}
-          const result=await textReply(provider,key,model.id,level,outlineInstructions(role,revision),
-            {formato:'JSON',indicacion:body.brief,cantidad:count,materiales:materials,borrador:previous},signal);
+          const result=await textReply(provider,key,model.id,level,outlineInstructions(role,revision)+' Identifica el propósito y género de cada documento. En un guion, extrae conceptos y ejemplos pertinentes al objetivo. Usa tiempos, planos e instrucciones de producción solo como contexto salvo que sean el tema de estudio. Propón bloques del Builder adecuados para enseñar esos conceptos.',
+            {formato:'JSON',indicacion:body.brief,cantidad:count,materiales:materials,borrador:previous,...(revision && typeof body.feedback==="string"?{comentarioDelDocente:body.feedback.slice(0,2000),fragmento:String(body.fragment||"").slice(0,12000),alcance:body.fragment?"Modifica solo el fragmento señalado. Conserva el resto y revisa la coherencia con la secuencia y disciplina completas.":"Ajusta la propuesta completa al comentario."}:{})},signal);
           try {send(200,readOutline(result,count,materials));} catch(error){throw new ProviderError(502,(error as Error).message);}
           return;
         }
@@ -138,7 +143,7 @@ export function createAIControlService(appOrigin?:string) {
           }
           if(revision||body.draft!==undefined)source=readPages({pages:body.draft},body.count);
         } catch(error){throw new ProviderError(400,(error as Error).message);}
-        const result=await textReply(provider,key,model.id,level,pageInstructions(role,revision),{
+        const result=await textReply(provider,key,model.id,level,pageInstructions(role,revision)+' Selecciona los conceptos, ejemplos y relaciones útiles para el objetivo y organízalos con bloques del Builder. En guiones audiovisuales distingue el contenido disciplinar de tiempos, planos, indicaciones de locución y producción. Usa estas indicaciones solo como contexto salvo que sean objeto del aprendizaje. Las notas editoriales son solo orientación: nunca las copies al contenido. Si falta material necesario y las fuentes no permiten resolverlo, coloca [[FALTANTE]] en el punto exacto del texto de la sección y explica brevemente qué completar. Si el faltante corresponde a una nota editorial identificada como N7, usa [[FALTANTE:N7]] con su identificador real. Conserva ese identificador en la revisión. No inventes identificadores ni repitas la nota: el Builder insertará el original.',{
           formato:'JSON',indicacion:body.brief,paginas:body.count,secuencia:outline?.pages,
           tramo:outline?.pages.slice(body.start,body.start+body.count),materiales:materials,borrador:source},signal);
         try {

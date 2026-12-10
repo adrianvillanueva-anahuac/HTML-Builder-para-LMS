@@ -89,6 +89,9 @@ function RoleSettings({profile,routing,onRouting}:{profile:Profile;routing:AIRou
 
 function Panel({view,open,routing,onRouting,onInsert,profiles}:{profiles:Profile[]}&Omit<Props,'enabled'>) {
   const dialog=useRef<HTMLDialogElement>(null);
+  const drag=useRef<{id:number;x:number;y:number}|null>(null);
+
+
   const [selected,setSelected]=useState(view==='manage'?(profiles[0]?.id || Object.values(routing)[0]?.connectionId || 'new'):view);
   const [error,setError]=useState(''),[working,setWorking]=useState(false),[confirmRemove,setConfirmRemove]=useState(false);
   const [reconnect,setReconnect]=useState(false);
@@ -126,8 +129,19 @@ function Panel({view,open,routing,onRouting,onInsert,profiles}:{profiles:Profile
     }catch(e){setError((e as Error).message);}
     finally{setWorking(false);}
   }
-  return createPortal(<dialog ref={dialog} className={'ai-control-dialog'+(quick?' ai-quick':'')} aria-labelledby="ai-control-title" onCancel={e=>{e.preventDefault();open('');}} onClick={e=>{if(e.target===dialog.current)open('');}}>
-    <div className="ai-control-body"><header><h2 id="ai-control-title">{view==='design'?'Diseñar con IA':quick?profile?.name || 'Ajustes de conexión':'AI control'}</h2>
+  return createPortal(<dialog ref={dialog} className={'ai-control-dialog'+(quick?' ai-quick':'')} aria-labelledby="ai-control-title" onCancel={e=>{e.preventDefault();open('');}}>
+    <div className="ai-control-body"><header onPointerDown={e=>{
+      if(view!=='design'||e.button!==0||!e.isPrimary||(e.target as Element).closest('button'))return;
+      const el=dialog.current!,r=el.getBoundingClientRect();
+      Object.assign(el.style,{inset:'auto',left:r.left+'px',top:r.top+'px',margin:'0'});
+      drag.current={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }} onPointerMove={e=>{
+      const pos=drag.current,el=dialog.current;
+      if(!el||pos?.id!==e.pointerId)return;
+      el.style.left=Math.max(0,Math.min(window.innerWidth-el.offsetWidth,e.clientX-pos.x))+'px';
+      el.style.top=Math.max(0,Math.min(window.innerHeight-el.offsetHeight,e.clientY-pos.y))+'px';
+    }} onLostPointerCapture={()=>{drag.current=null;}}><h2 id="ai-control-title">{view==='design'?'Diseñar con IA':quick?profile?.name || 'Ajustes de conexión':'AI control'}</h2>
       <button type="button" title="Cerrar" aria-label="Cerrar AI control" onClick={()=>open('')}><span aria-hidden="true" className="material-symbols-outlined">close</span></button></header>
     {view==='design'?<AIPageDesigner routing={routing} onInsert={onInsert}/>:<>
       {!quick&&<div className="ai-profile-list" aria-label="Conexiones personales">{choices.map(c=><button type="button" key={c.id} aria-pressed={c.id===selected} onClick={()=>select(c.id)}>{c.name}{!c.token?' · reconectar':''}</button>)}

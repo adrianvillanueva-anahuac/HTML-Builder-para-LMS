@@ -4,11 +4,12 @@ import {renderDocumentPlan} from './document-render';
 import {escapeHtml} from './html-sanitize';
 import {emptyWorkspace, type Workspace} from './project-model';
 import {resourceMedia, type ResourceMedia} from './resource-media';
+
 import {getCuadroNaranjaHTML, getEmbedHTML, getImagenSueltaHTML, getPaginaBasicaHTML, getParrafoBasicoHTML, getTituloBasicoHTML} from './templates';
 import type {SourceBlock} from './document-plan';
 
 export type PageIllustration = {url:string;alt:string};
-export type PageProposal = AIPage & {image?:PageIllustration; resources?:PageResource[]};
+export type PageProposal = AIPage & {originalNotes?:string[];image?:PageIllustration; resources?:PageResource[]};
 
 export function publicIllustration(value:string) {
   try {
@@ -65,9 +66,11 @@ function mediaBlock(media:ResourceMedia,name:string) {
 }
 
 function resourceLink(resource:PageResource) {
+  if(!resource.href&&resource.content){const title=document.createElement('strong');title.textContent=resource.name;return title;}
   const link=document.createElement('a');
   if(resource.filename){
-    if(!/^data:(text\/(plain|markdown|csv)|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,/i.test(resource.href))throw new Error('El archivo adjunto no es compatible.');
+    const mime=/^data:([^;,]+);base64,/i.exec(resource.href)?.[1];
+    if(mime!=='application/pdf'||!resource.filename.toLowerCase().endsWith('.pdf'))throw new Error('El archivo adjunto no es compatible.');
     link.download=resource.filename;link.href=resource.href;link.textContent='Descargar '+resource.name;
   }else{
     const url=new URL(resource.href);if(url.protocol!=='https:'||url.username||url.password)throw new Error('El recurso requiere un enlace HTTPS.');
@@ -77,33 +80,42 @@ function resourceLink(resource:PageResource) {
   return link;
 }
 
-function resourceBlock(links:HTMLAnchorElement[]) {
+function resourceBlock(links:{link:HTMLElement;resource:PageResource}[]) {
   const block=nativeBlock(getParrafoBasicoHTML());block.dataset.type='parrafo_basico';
   const field=block.querySelector('.editable-text')!;
   const title=document.createElement('h3');title.textContent='Materiales de esta página';
   const list=document.createElement('ul');field.replaceChildren(title,list);
-  for(const link of links){
+  for(const {link,resource} of links){
     const li=document.createElement('li');li.append(link);list.append(li);
+    if(resource.content){
+      const body=document.createElement('div');
+      body.style.whiteSpace='pre-wrap';
+      body.textContent=resource.content;
+      li.append(body);
+    }
   }
   return block;
 }
 
-function insertMaterials(root:HTMLElement,resources:PageResource[]) {
+function insertMaterials(root:HTMLElement,resources:PageResource[],sections:AISection[]) {
   const items=resources.map(resource=>({
-    resource,link:resourceLink(resource),media:resource.filename?null:resourceMedia(new URL(resource.href)),
+    resource,link:resourceLink(resource),media:resource.filename||!resource.href?null:resourceMedia(new URL(resource.href)),
   }));
   const slots=35-root.querySelectorAll('.lms-element').length;
   let mediaSlots=slots-Number(items.some(item=>!item.media) || items.length>slots);
   const footer=root.querySelector('.lms-footer-wrapper')!;
-  const links:HTMLAnchorElement[]=[];
+  const links:{link:HTMLElement;resource:PageResource}[]=[];
+  const ends=new Map<number,Element>();
   for(const {resource,link,media} of items){
-    if(!media || mediaSlots<=0){links.push(link);continue;}
+    if(!media || mediaSlots<=0){links.push({link,resource});continue;}
     const block=mediaBlock(media,resource.name);
     const caption=document.createElement('p');
     caption.className='editable-text';
     caption.append(link);
     block.append(caption);
-    footer.before(block);
+    const index=sections.findIndex(section=>section.mediaIds?.includes(resource.id));
+    const anchor=ends.get(index)??root.querySelector('[data-document-block="s'+index+'p"]');
+    if(anchor){anchor.after(block);ends.set(index,block);}else footer.before(block);
     mediaSlots--;
   }
   if(links.length)footer.before(resourceBlock(links));
@@ -127,13 +139,29 @@ export function renderAIPage(page:PageProposal) {
     const old=content.querySelector('[data-document-block="s'+i+'p"]');
     if(!old)return;
     const template=document.createElement('template');template.innerHTML=getCuadroNaranjaHTML();
-    const box=template.content.firstElementChild!;box.querySelector('.editable-text')!.innerHTML=sectionBody(section);old.replaceWith(box);
+    const box=template.content.firstElementChild!;box.querySelector('.editable-text')!.innerHTML=sectionBody(section);box.setAttribute('data-document-block','s'+i+'p');old.replaceWith(box);
   });
+  let missing=0;
+  for(const field of content.querySelectorAll('.editable-text')){
+    const walker=document.createTreeWalker(field,NodeFilter.SHOW_TEXT);
+    const texts:Text[]=[];while(walker.nextNode())texts.push(walker.currentNode as Text);
+    for(const node of texts){
+      if(!node.data.includes('[[FALTANTE'))continue;
+      const parts=node.data.split(/(\[\[FALTANTE(?::N\d+)?\]\])/),fragment=document.createDocumentFragment();
+      parts.forEach((part,i)=>{if(i%2){const marker=document.createElement('span');
+        marker.dataset.aiMissing=String(++missing);marker.style.color='#005eb8';marker.tabIndex=-1;
+        marker.textContent='Faltante '+String(missing).padStart(2,'0');fragment.append(marker);
+        const id=/N(\d+)/.exec(part)?.[1];
+        const note=id&&page.originalNotes?.[Number(id)-1];
+        if(note)fragment.append(document.createTextNode(' ('+note+')'));
+      }else fragment.append(part);});node.replaceWith(fragment);
+    }
+  }
   if(page.image)content.prepend(imageBlock(publicIllustration(page.image.url),page.image.alt));
   const root=document.createElement('div');
   root.innerHTML=getPaginaBasicaHTML(false,title.innerHTML+content.innerHTML);
   root.firstElementChild!.setAttribute('data-type','pagina_basica');
-  if(page.resources?.length)insertMaterials(root,page.resources);
+  if(page.resources?.length)insertMaterials(root,page.resources,page.sections);
   if(root.querySelectorAll('.lms-element').length>35)throw new Error('La propuesta supera los 35 elementos permitidos por página.');
   return root;
 }
@@ -142,6 +170,6 @@ export function workspaceForProposal(page:PageProposal):Workspace {
   const workspace=emptyWorkspace(),root=document.createElement('div');
   root.innerHTML=workspace.html;
   root.querySelector('#canvas')!.replaceChildren(...Array.from(renderAIPage(page).children));
-  return {...workspace,id:crypto.randomUUID(),name:page.title,html:root.innerHTML};
+  return {...workspace,id:crypto.randomUUID(),name:page.title,checklist:Array.from(root.querySelectorAll("[data-ai-missing]"),n=>({text:n.textContent!,done:false})),html:root.innerHTML};
 }
 

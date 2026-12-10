@@ -35,7 +35,7 @@ export async function writeStudyPages(routing:AIRouting,brief:string,outline:Des
     const checked=readPages(revised,steps.length);
     checked.forEach((page,i)=>{
       const step=steps[i];
-      pages.push({...page,title:step.title,resources:materials.resources.filter(s=>step.materials.includes(s.id))});
+      pages.push({...page,originalNotes:materials.originalNotes,title:step.title,resources:materials.resources.filter(s=>step.materials.includes(s.id))});
       reviews.push(revised.review);
     });
   }

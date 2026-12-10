@@ -404,7 +404,11 @@ body.exercise-editor [data-tour="import-file"],body.exercise-editor [data-tour="
 
 html, body, #root {
     height: 100%;
-    overflow: hidden;
+    overflow: clip;
+}
+
+#root > .h-full.flex {
+    overflow: clip;
 }
 
 body { 
