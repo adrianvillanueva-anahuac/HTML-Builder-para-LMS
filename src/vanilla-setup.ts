@@ -2173,7 +2173,7 @@ export function setupVanillaGlobals() {
         
         const ink=window.tempFooterLogoColor.replace(/^tinta-/,'');
         const inkSelected=window.tempFooterLogoColor.startsWith('tinta-')?ink:'original';
-        document.getElementById('footer-brand-ink')?.classList.toggle('hidden',![6,7].includes(Number(window.tempFooterLogo)));
+        document.getElementById('footer-brand-ink')?.classList.toggle('hidden',window.tempFooterType === 'solido' || ![6,7].includes(Number(window.tempFooterLogo)));
         document.querySelectorAll('[data-ink]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.getAttribute('data-ink')===inkSelected)));
         const logoColorContainer = document.getElementById('footer-logo-color-container');
         const blockColorContainer = document.getElementById('footer-block-color-container');
@@ -2217,9 +2217,8 @@ export function setupVanillaGlobals() {
             const logoImage = btn.querySelector('img');
             if (logoImage) logoImage.style.filter = window.tempFooterType === 'solido' ? 'brightness(0) invert(1)' : '';
             if([6,7].includes(id)&&logoImage){
-                const tinted=Number(window.tempFooterLogo)===id&&inkSelected!=='original';
+                const tinted=window.tempFooterType === 'lineas' && Number(window.tempFooterLogo)===id&&inkSelected!=='original';
                 logoImage.style.opacity=tinted?'0':'1';
-                logoImage.style.filter=id===6&&window.tempFooterType==='solido'&&!window.tempFooterLogoColor.startsWith('tinta-')?'brightness(0) invert(1)':'';
                 const parent=logoImage.parentElement!;
                 let preview=parent.querySelector<HTMLElement>('.ink-preview');
                 if(tinted&&!preview){preview=document.createElement('span');preview.className='ink-preview';parent.append(preview);}
@@ -2273,10 +2272,13 @@ export function setupVanillaGlobals() {
         const displaySvg = (window as any).footerLogoUrls?.[window.tempFooterLogo] || (window as any).footerLogoUrls?.['1'] || '';
         
         if(contentDiv) {
-            const logoInk=[6,7].includes(Number(window.tempFooterLogo)) && window.tempFooterLogoColor.startsWith('tinta-') ? window.tempFooterLogoColor.slice(6) : 'original';
-        if(logoInk!=='original')displayColor=({naranja:'#ff5900',gris:'#666666',morado:'#5d428c'} as Record<string,string>)[logoInk]||'#ff5900';
+            const logoInk=window.tempFooterType === 'lineas' && [6,7].includes(Number(window.tempFooterLogo)) && window.tempFooterLogoColor.startsWith('tinta-') ? window.tempFooterLogoColor.slice(6) : 'original';
+        if (window.tempFooterType === 'lineas' && [6,7].includes(Number(window.tempFooterLogo))) {
+            displayColor = logoInk === 'gris' ? '#646464' : logoInk === 'morado' ? '#5d428c' : '#ff5900';
+            blocksColor = displayColor;
+        }
         const logoVisual = [6,7].includes(Number(window.tempFooterLogo)) && logoInk==='original'
-                ? `<img src="${displaySvg}" alt="${Number(window.tempFooterLogo)===7?'Centro de Lenguas · Anáhuac Querétaro':'Anáhuac Querétaro en colaboración con Coventry University'}" class="footer-logo-image" style="width: 100%; height: 100%; object-fit: contain;${Number(window.tempFooterLogo)===6 && !window.tempFooterLogoColor.startsWith('tinta-') && window.tempFooterType === 'solido' ? ' filter: brightness(0) invert(1);' : ''}">`
+                ? `<img src="${displaySvg}" alt="${Number(window.tempFooterLogo)===7?'Centro de Lenguas · Anáhuac Querétaro':'Anáhuac Querétaro en colaboración con Coventry University'}" class="footer-logo-image" style="width: 100%; height: 100%; object-fit: contain;${window.tempFooterType === 'solido' ? ' filter: brightness(0) invert(1);' : ''}">`
                 : `<div class="footer-logo-mask" style="width: 100%; height: 100%; mask-image: url('${displaySvg}'); -webkit-mask-image: url('${displaySvg}'); mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; mask-position: center; -webkit-mask-position: center; background-color: ${displayColor}"></div>`;
             const logoHtml = `<div class="inline-block mx-2 footer-logo flex items-center justify-center overflow-visible" data-logo-idx="${window.tempFooterLogo}" style="width: 280px; height: 60px;">
                 ${logoVisual}

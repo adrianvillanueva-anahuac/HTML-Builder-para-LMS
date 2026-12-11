@@ -1168,7 +1168,7 @@ export default function App() {
               <div className="mb-4">
                   <label className="block text-sm font-bold text-gray-700 mb-2">1. Tipo de Diseño</label>
                   <div className="flex gap-4">
-                      <button id="btn-footer-lineas" className="flex-1 py-2 border-2 border-anahuac-orange text-anahuac-orange rounded font-bold" onClick={() => { window.tempFooterType='lineas'; window.updateFooterModalUI(); }}>Líneas Naranjas</button>
+                      <button id="btn-footer-lineas" className="flex-1 py-2 border-2 border-anahuac-orange text-anahuac-orange rounded font-bold" onClick={() => { window.tempFooterType='lineas'; window.updateFooterModalUI(); }}>Tres líneas</button>
                       <button id="btn-footer-solido" className="flex-1 py-2 border-2 border-gray-200 text-gray-500 rounded font-bold hover:border-anahuac-orange transition-colors" onClick={() => { window.tempFooterType='solido'; window.updateFooterModalUI() }}>Bloque Sólido</button>
                   </div>
               </div>

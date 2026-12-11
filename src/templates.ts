@@ -386,10 +386,13 @@ export function getDynamicFooterHTML(defaultType = 'lineas') {
     }
 
     const displaySvg = (window as any).footerLogoUrls?.[logoIdx] || (window as any).footerLogoUrls?.['1'] || '';
-    const logoInk=[6,7].includes(Number(logoIdx)) && logoColor.startsWith('tinta-') ? logoColor.slice(6) : 'original';
-        if(logoInk!=='original')displayColor=({naranja:'#ff5900',gris:'#666666',morado:'#5d428c'} as Record<string,string>)[logoInk]||'#ff5900';
+    const logoInk=type === 'lineas' && [6,7].includes(Number(logoIdx)) && logoColor.startsWith('tinta-') ? logoColor.slice(6) : 'original';
+        if (type === 'lineas' && [6,7].includes(Number(logoIdx))) {
+            displayColor = logoInk === 'gris' ? '#646464' : logoInk === 'morado' ? '#5d428c' : '#ff5900';
+            blocksColor = displayColor;
+        }
         const logoVisual = [6,7].includes(Number(logoIdx)) && logoInk==='original'
-        ? `<img src="${displaySvg}" alt="${Number(logoIdx)===7?'Centro de Lenguas · Anáhuac Querétaro':'Anáhuac Querétaro en colaboración con Coventry University'}" class="footer-logo-image" style="width: 100%; height: 100%; object-fit: contain;${Number(logoIdx)===6 && !logoColor.startsWith('tinta-') && type === 'solido' ? ' filter: brightness(0) invert(1);' : ''}">`
+        ? `<img src="${displaySvg}" alt="${Number(logoIdx)===7?'Centro de Lenguas · Anáhuac Querétaro':'Anáhuac Querétaro en colaboración con Coventry University'}" class="footer-logo-image" style="width: 100%; height: 100%; object-fit: contain;${type === 'solido' ? ' filter: brightness(0) invert(1);' : ''}">`
         : `<div class="footer-logo-mask" style="width: 100%; height: 100%; mask-image: url('${displaySvg}'); -webkit-mask-image: url('${displaySvg}'); mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; mask-position: center; -webkit-mask-position: center; background-color: ${displayColor}"></div>`;
     const logoHtml = `<div class="inline-block mx-2 footer-logo flex items-center justify-center overflow-visible" data-logo-idx="${logoIdx}" style="width: 280px; height: 60px;">
         ${logoVisual}
