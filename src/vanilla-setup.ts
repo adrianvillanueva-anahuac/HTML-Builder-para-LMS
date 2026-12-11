@@ -2171,11 +2171,15 @@ export function setupVanillaGlobals() {
         if(btnL) btnL.className = window.tempFooterType === 'lineas' ? "flex-1 py-2 border-2 border-anahuac-orange text-anahuac-orange rounded font-bold" : "flex-1 py-2 border-2 border-gray-200 text-gray-500 rounded font-bold hover:border-anahuac-orange transition-colors";
         if(btnS) btnS.className = window.tempFooterType === 'solido' ? "flex-1 py-2 border-2 border-anahuac-orange text-anahuac-orange rounded font-bold" : "flex-1 py-2 border-2 border-gray-200 text-gray-500 rounded font-bold hover:border-anahuac-orange transition-colors";
         
+        const ink=window.tempFooterLogoColor.replace(/^tinta-/,'');
+        const inkSelected=window.tempFooterLogoColor.startsWith('tinta-')?ink:'original';
+        document.getElementById('footer-brand-ink')?.classList.toggle('hidden',![6,7].includes(Number(window.tempFooterLogo)));
+        document.querySelectorAll('[data-ink]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.getAttribute('data-ink')===inkSelected)));
         const logoColorContainer = document.getElementById('footer-logo-color-container');
         const blockColorContainer = document.getElementById('footer-block-color-container');
 
         if(window.tempFooterType === 'lineas') {
-            if(logoColorContainer) logoColorContainer.classList.toggle('hidden', Number(window.tempFooterLogo) === 6);
+            if(logoColorContainer) logoColorContainer.classList.toggle('hidden', [6,7].includes(Number(window.tempFooterLogo)));
             if(blockColorContainer) blockColorContainer.classList.add('hidden');
         } else {
             if(logoColorContainer) logoColorContainer.classList.add('hidden');
@@ -2212,6 +2216,15 @@ export function setupVanillaGlobals() {
             (btn as HTMLElement).style.backgroundColor = displayBg;
             const logoImage = btn.querySelector('img');
             if (logoImage) logoImage.style.filter = window.tempFooterType === 'solido' ? 'brightness(0) invert(1)' : '';
+            if([6,7].includes(id)&&logoImage){
+                const tinted=Number(window.tempFooterLogo)===id&&inkSelected!=='original';
+                logoImage.style.opacity=tinted?'0':'1';
+                logoImage.style.filter=id===6&&window.tempFooterType==='solido'&&!window.tempFooterLogoColor.startsWith('tinta-')?'brightness(0) invert(1)':'';
+                const parent=logoImage.parentElement!;
+                let preview=parent.querySelector<HTMLElement>('.ink-preview');
+                if(tinted&&!preview){preview=document.createElement('span');preview.className='ink-preview';parent.append(preview);}
+                if(preview){parent.style.position='relative';preview.style.cssText='position:absolute;inset:8px;pointer-events:none;mask:url("'+logoImage.src+'") center/contain no-repeat;background:'+getColorHex(inkSelected);preview.hidden=!tinted;}
+            }
             const maskDiv = btn.querySelector('.logo-mask') as HTMLElement;
             if(maskDiv) {
                 maskDiv.style.backgroundColor = displayColor;
@@ -2260,8 +2273,10 @@ export function setupVanillaGlobals() {
         const displaySvg = (window as any).footerLogoUrls?.[window.tempFooterLogo] || (window as any).footerLogoUrls?.['1'] || '';
         
         if(contentDiv) {
-            const logoVisual = Number(window.tempFooterLogo) === 6
-                ? `<img src="${displaySvg}" alt="Anáhuac Querétaro en colaboración con Coventry University" class="footer-logo-image" style="width: 100%; height: 100%; object-fit: contain;${window.tempFooterType === 'solido' ? ' filter: brightness(0) invert(1);' : ''}">`
+            const logoInk=[6,7].includes(Number(window.tempFooterLogo)) && window.tempFooterLogoColor.startsWith('tinta-') ? window.tempFooterLogoColor.slice(6) : 'original';
+        if(logoInk!=='original')displayColor=({naranja:'#ff5900',gris:'#666666',morado:'#5d428c'} as Record<string,string>)[logoInk]||'#ff5900';
+        const logoVisual = [6,7].includes(Number(window.tempFooterLogo)) && logoInk==='original'
+                ? `<img src="${displaySvg}" alt="${Number(window.tempFooterLogo)===7?'Centro de Lenguas · Anáhuac Querétaro':'Anáhuac Querétaro en colaboración con Coventry University'}" class="footer-logo-image" style="width: 100%; height: 100%; object-fit: contain;${Number(window.tempFooterLogo)===6 && !window.tempFooterLogoColor.startsWith('tinta-') && window.tempFooterType === 'solido' ? ' filter: brightness(0) invert(1);' : ''}">`
                 : `<div class="footer-logo-mask" style="width: 100%; height: 100%; mask-image: url('${displaySvg}'); -webkit-mask-image: url('${displaySvg}'); mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; mask-position: center; -webkit-mask-position: center; background-color: ${displayColor}"></div>`;
             const logoHtml = `<div class="inline-block mx-2 footer-logo flex items-center justify-center overflow-visible" data-logo-idx="${window.tempFooterLogo}" style="width: 280px; height: 60px;">
                 ${logoVisual}

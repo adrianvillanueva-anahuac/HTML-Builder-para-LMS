@@ -85,13 +85,14 @@ const LOCAL_COLLABORATION_LOGO: FooterLogo = {
 };
 
 const includeLocalFooterLogos = (logos: FooterLogo[]): FooterLogo[] => {
-    const normalized: FooterLogo[] = logos.map(logo => ({
+    const normalized: FooterLogo[] = logos.filter(logo => logo.id !== '7').map(logo => ({
         ...logo,
         preserveColors: logo.id === '6' || logo.preserveColors
     }));
     if (!normalized.some(logo => logo.id === LOCAL_COLLABORATION_LOGO.id)) {
         normalized.push(LOCAL_COLLABORATION_LOGO);
     }
+    normalized.push({id:'7',url:`${LOCAL_IMAGES_URL}/Logotipos/logo7.png`,preserveColors:true});
     return normalized.sort((a, b) => Number(a.id) - Number(b.id));
 };
 
@@ -1188,9 +1189,9 @@ export default function App() {
                       { footerLogos.length > 0 ? footerLogos.map(logo => (
                           <div key={logo.id} className={`border-2 rounded p-2 text-center footer-logo-btn cursor-pointer ${
                               (window as any).tempFooterLogo == parseInt(logo.id) ? 'border-anahuac-orange bg-orange-50' : 'border-gray-200 hover:border-anahuac-orange'
-                          }`} onClick={() => { (window as any).tempFooterLogo=parseInt(logo.id); (window as any).updateFooterModalUI() }} id={`btn-logo-${logo.id}`} data-id={logo.id}>
+                          }`} onClick={() => { if(!['6','7'].includes(logo.id)&&window.tempFooterLogoColor.startsWith('tinta-'))window.tempFooterLogoColor='naranja'; (window as any).tempFooterLogo=parseInt(logo.id); (window as any).updateFooterModalUI() }} id={`btn-logo-${logo.id}`} data-id={logo.id}>
                              {logo.preserveColors ? (
-                                 <img src={logo.url} alt="Anáhuac Querétaro en colaboración con Coventry University" className="w-full h-[60px] object-contain" />
+                                 <img src={logo.url} alt={logo.id==='7'?'Centro de Lenguas · Anáhuac Querétaro':'Anáhuac Querétaro en colaboración con Coventry University'} className="w-full h-[60px] object-contain" />
                              ) : (
                                  <div className="logo-mask inline-block w-full h-[60px]" style={{ maskImage: `url('${logo.url}')`, WebkitMaskImage: `url('${logo.url}')`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center", backgroundColor: "currentColor" }}></div>
                              )}
@@ -1203,6 +1204,7 @@ export default function App() {
                   </div>
               </div>
 
+              <div className="mb-6 hidden" id="footer-brand-ink"><label className="block text-sm font-bold mb-2">Color del logotipo</label><div className="flex gap-2">{['Original','Naranja','Gris','Morado'].map(label=><button key={label} type="button" data-ink={label.toLowerCase()} className="flex-1 border-2 rounded py-2 aria-pressed:border-anahuac-orange" onClick={()=>{window.tempFooterLogoColor='tinta-'+label.toLowerCase();window.updateFooterModalUI();}}>{label}</button>)}</div></div>
               <div className="mb-6" id="footer-logo-color-container">
                   <label className="block text-sm font-bold text-gray-700 mb-2">3. Color del Logotipo</label>
                   <div className="flex gap-2">
