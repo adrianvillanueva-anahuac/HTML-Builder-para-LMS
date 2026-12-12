@@ -487,7 +487,7 @@ body.is-dragging iframe { pointer-events: none !important; }
     height: auto;
 }
 .title-image-text {
-    font-size: 32px !important;
+    font-size: 30px !important;
 }
 .title-image-size-control:hover .title-image-size-panel,
 .title-image-size-control:focus-within .title-image-size-panel,
@@ -803,3 +803,11 @@ details[open] summary ~ * { animation: fadeIn 0.3s ease-in-out; }
 .menu-pin-settings p{font-size:12px;color:#64748b;margin:8px 0}
 .menu-pin-settings fieldset{padding:8px 0;border:0}.menu-pin-settings fieldset:disabled{opacity:.5}
 .project-menu{max-height:calc(100dvh - 70px);overflow-y:auto}
+
+.calc-launch-tools{position:relative;display:none;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6rem;margin-top:.4rem;font:14px Lato,sans-serif;color:#333;background:#fff;border:1px solid #ddd;border-radius:.4rem;padding:.35rem}
+.calc-result:is(:hover,:focus-within)>.calc-launch-tools{display:flex}
+.calc-launch-tools summary{cursor:pointer;list-style:none}
+.calc-letter-icon{display:inline-block;border:1.5px solid currentColor;border-radius:2px;padding:0 .4em;font-weight:bold;color:#5d428c}
+.calc-launch-tools details[open] label{display:block}
+.calc-launch-tools input,.calc-launch-tools select{border:1px solid #ccc;border-radius:4px;padding:.15rem}
+.calc-simplex-example,.calc-placeholder .calc-button-options{display:none}

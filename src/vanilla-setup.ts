@@ -1,3 +1,4 @@
+import {pasteBuilderText} from './builder-paste';
 import {restoreSuspendedMedia} from './media-visibility';
 import {createFrameBatch,createSnapshotCache,scopedElements} from './editor-update';
 import {setupDocumentImport} from './document-import';
@@ -174,8 +175,9 @@ const normalizeExistingTitleImage = (element: HTMLElement) => {
     surface.style.paddingBottom = `${padding}px`;
 
     title.classList.remove('text-4xl', 'md:text-5xl');
-    title.classList.add('text-[32px]');
-    title.style.fontSize = '32px';
+    title.classList.remove('text-[32px]');
+    title.classList.add('text-[30px]');
+    title.style.fontSize = '30px';
 
     const heightControl = element.querySelector('.title-image-height-control') as HTMLInputElement | null;
     const paddingControl = element.querySelector('.title-image-padding-control') as HTMLInputElement | null;
@@ -371,19 +373,7 @@ export function setupVanillaGlobals() {
     document.addEventListener('paste', (e: ClipboardEvent) => {
         const target=e.target instanceof Element?e.target.closest<HTMLElement>('.editable-text[contenteditable="true"]'):null;
         if(!target)return;
-        e.preventDefault();
-        let text=e.clipboardData?.getData('text/plain')||'';
-        if(!text){
-            const doc=new DOMParser().parseFromString(e.clipboardData?.getData('text/html')||'','text/html');
-            doc.querySelectorAll('script,style').forEach(node=>node.remove());
-            doc.querySelectorAll('br').forEach(node=>node.replaceWith('\n'));
-            doc.querySelectorAll('p,div,li,h1,h2,h3').forEach(node=>node.append('\n'));
-            text=doc.body.textContent||'';
-        }
-        text=text.replace(/\r\n?/g,'\n').replace(/^\s*\n+|\n+\s*$/g,'');
-        if(/^H[1-6]$/.test(target.tagName))text=text.replace(/\n+/g,' ');
-        document.execCommand('insertText',false,text);
-        target.dispatchEvent(new Event('input',{bubbles:true}));
+        pasteBuilderText(e,target);
     });
 
     // Keyboard shortcuts for history
@@ -1704,12 +1694,52 @@ export function setupVanillaGlobals() {
 
     window.toggleLmsTab = toggleLmsTab;
 
+    // Build editing controls on demand, including for previously saved buttons.
+    function showLaunchControls(event:Event){
+        const result=(event.target as Element)?.closest<HTMLElement>('#canvas .calc-result');
+        const launch=result?.querySelector<HTMLButtonElement>('button[data-standalone-html]');
+        if(!result||!launch||result.querySelector('.calc-launch-tools'))return;
+        const tools=document.createElement('div');
+        tools.className='calc-launch-tools';
+        const palette=[['#5d428c','Morado'],['#ff5900','Naranja'],['#646464','Gris'],['#333333','Gris oscuro'],['#ffffff','Blanco']];
+        const options=palette.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
+        tools.innerHTML=`<details><summary aria-label="Modificar texto" title="Modificar texto"><span class="calc-letter-icon" aria-hidden="true">A</span></summary><label>Texto del botón <input class="calc-caption"></label></details>
+            <label>Fondo <select class="calc-bg">${options}</select></label>
+            <label>Texto <select class="calc-fg">${options}</select></label>
+            <label>Alineación <select class="calc-align"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></label>`;
+        result.append(tools);
+        tools.querySelector<HTMLInputElement>('.calc-caption')!.value=launch.textContent||'';
+        for(const [selector,value] of [['.calc-bg',launch.dataset.buttonBg||'#5d428c'],['.calc-fg',launch.dataset.buttonFg||'#ffffff'],['.calc-align',result.style.textAlign||'left']]){
+            tools.querySelector<HTMLSelectElement>(selector)!.value=value;
+        }
+    }
+    document.addEventListener('pointerover',showLaunchControls);
+    document.addEventListener('focusin',showLaunchControls);
+    document.addEventListener('change',event=>{
+        const input=event.target as HTMLInputElement;
+        const result=input.closest<HTMLElement>('#canvas .calc-launch-tools')?.parentElement;
+        const launch=result?.querySelector<HTMLButtonElement>('button[data-standalone-html]');
+        if(!result||!launch)return;
+        if(input.matches('.calc-caption'))launch.textContent=input.value.trim()||'Abrir '+launch.dataset.resourceTitle;
+        if(input.matches('.calc-bg'))launch.style.backgroundColor=launch.dataset.buttonBg=input.value;
+        if(input.matches('.calc-fg'))launch.style.color=launch.dataset.buttonFg=input.value;
+        if(input.matches('.calc-align'))result.style.textAlign=input.value;
+        window.saveHistoryState?.(true);
+    });
     window.editCalculadora = function(btn: HTMLElement) {
         const container = btn.closest('.lms-element');
         if (!container) return;
         const placeholder = container.querySelector('.calc-placeholder') as HTMLElement;
         const resultDiv = container.querySelector('.calc-result') as HTMLElement;
         if (placeholder && resultDiv) {
+            const launch=resultDiv.querySelector<HTMLButtonElement>('button[data-standalone-html]');
+            if(launch){
+                resultDiv.dataset.launchLabel=launch.textContent||'';
+                resultDiv.dataset.launchBg=launch.dataset.buttonBg||'#5d428c';
+                resultDiv.dataset.launchFg=launch.dataset.buttonFg||'#ffffff';
+                const mode=placeholder.querySelector<HTMLSelectElement>('.calc-display-mode');
+                if(mode)mode.value='standalone';
+            }
             placeholder.classList.remove('hidden');
             resultDiv.classList.add('hidden');
             resultDiv.innerHTML = '';
@@ -1718,6 +1748,7 @@ export function setupVanillaGlobals() {
 
     window.handleCalculadoraPaste = function(e: ClipboardEvent, el: HTMLElement) {
         if (!e.clipboardData) return;
+        if((e.target as Element)?.closest('input,select,textarea'))return;
         const text = e.clipboardData.getData('text/plain');
         if (text && text.trim().length > 0) {
             e.preventDefault();
@@ -1768,11 +1799,16 @@ export function setupVanillaGlobals() {
         // Only the launch button inherits the institutional identity.
         const displayMode=container.querySelector<HTMLSelectElement>('.calc-display-mode')?.value||'auto';
         if(displayMode==='standalone'||(displayMode==='auto'&&isStandaloneHTML(code))){
-            resultDiv.replaceChildren(standaloneButton(code));
+            const launch=standaloneButton(code);
+            launch.textContent=resultDiv.dataset.launchLabel||launch.textContent;
+            launch.style.backgroundColor=launch.dataset.buttonBg=resultDiv.dataset.launchBg||'#5d428c';
+            launch.style.color=launch.dataset.buttonFg=resultDiv.dataset.launchFg||'#ffffff';
+            resultDiv.replaceChildren(launch);
             placeholder.classList.add('hidden');resultDiv.classList.remove('hidden');
             window.saveHistoryState?.(true);return;
         }
 
+        resultDiv.style.removeProperty('text-align');
         // Apply visual identity modifications
         // Change fonts, update colors, enforce styling
         const styleInjection = `
@@ -3462,7 +3498,7 @@ export function setupVanillaGlobals() {
         clone.querySelectorAll('.flipcard-item-controls').forEach(el => el.remove());
         clone.querySelectorAll('.drag-handle').forEach(el => el.remove());
         clone.querySelectorAll('.embed-placeholder').forEach(el => el.remove());
-        clone.querySelectorAll('.calc-placeholder').forEach(el=>el.remove());
+        clone.querySelectorAll('.calc-placeholder,.calc-launch-tools').forEach(el=>el.remove());
 
         // FIX: Ensure tab panes retain vertical layout when exported
         clone.querySelectorAll('.lms-tab-pane').forEach((el: any) => {

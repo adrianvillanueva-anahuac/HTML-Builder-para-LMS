@@ -6,7 +6,7 @@ const palette=[['#ff5900','Naranja'],['#5d428c','Morado'],['#ffffff','Blanco'],[
 const fonts=[['Zilla','"Zilla Slab", serif'],['Roboto','Roboto, sans-serif'],['Lato','Lato, sans-serif']];
 const elementAt=(node:Node)=>node instanceof Element?node:node.parentElement;
 
-export function contrastingLinkColor(node:Element):string {
+function backgroundLuminance(node:Element):number {
   const layers:number[][]=[];
   const pixel=node.ownerDocument.createElement('canvas');pixel.width=pixel.height=1;
   const context=pixel.getContext('2d',{willReadFrequently:true});
@@ -23,8 +23,15 @@ export function contrastingLinkColor(node:Element):string {
   }
   let bg=[255,255,255];
   layers.reverse().forEach(([r,g,b,a])=>{bg=[r,g,b].map((channel,i)=>channel*a+bg[i]*(1-a));});
-  const luminance=(rgb:number[])=>rgb.map(c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0);
-  const base=luminance(bg);
+  return luminance(bg);
+}
+
+const luminance=(rgb:number[])=>rgb.map(c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0);
+
+export function pastedLinkColor(node:Element){return backgroundLuminance(node)<0.45?"#ffffff":"#ff5900";}
+
+export function contrastingLinkColor(node:Element):string {
+  const base=backgroundLuminance(node);
   const ranked=palette.map(([color])=>{
     const light=luminance([1,3,5].map(i=>parseInt(color.slice(i,i+2),16)));
     return {color,contrast:(Math.max(base,light)+.05)/(Math.min(base,light)+.05)};

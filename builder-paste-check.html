@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><button id="run">Verificar pegado</button><pre id="result"></pre><iframe src="/"></iframe>
+<script type="module">
+import * as templates from '/src/templates.ts';
+import {getDocumentImporterHTML} from '/src/document-render.ts';
+import {getEjemploContenidoHTML} from '/src/ejemplo-contenido.ts';
+const check=(ok,msg)=>{if(!ok)throw Error(msg);result.textContent+='PASS '+msg+'\n'};
+run.onclick=async()=>{try{
+const w=document.querySelector('iframe').contentWindow,d=w.document,canvas=d.querySelector('#canvas');
+for(const name of ['Bienvenida','Referencias','Conclusiones','Profesor','Indice','Requerimientos','PaginaBasica','Documentos','EjemploContenido']){
+ canvas.innerHTML=name==='Documentos'?templates.getPaginaBasicaHTML(false,getDocumentImporterHTML()):name==='EjemploContenido'?getEjemploContenidoHTML():templates['get'+name+'HTML']();w.initNestedDropzones();
+ const fields=[...canvas.querySelectorAll('.editable-text')].filter(el=>el.textContent.trim()&&!el.closest('.editable-icon,.material-symbols-outlined,svg')&&w.getComputedStyle(el).display!=='none');
+ check(fields.every(el=>!el.getClientRects().length||/Lato|Roboto|Zilla/i.test(w.getComputedStyle(el).fontFamily)),name+' familias institucionales');check(fields.every(el=>!el.getClientRects().length||[12,14,20,30].includes(parseFloat(w.getComputedStyle(el).fontSize))),name+' tamaños institucionales '+fields.filter(el=>el.getClientRects().length&&![12,14,20,30].includes(parseFloat(w.getComputedStyle(el).fontSize))).map(el=>el.className+' '+w.getComputedStyle(el).fontSize).slice(0,4));
+}
+for(const source of ['Word','Docs'])for(const bg of ['#ffffff','#ff5900','#5d428c','#333333']){
+ canvas.innerHTML=templates.getPaginaBasicaHTML();w.initNestedDropzones();
+ const editor=canvas.querySelector('[data-type=parrafo_basico] .editable-text');editor.parentElement.parentElement.style.transition='none';editor.parentElement.parentElement.style.setProperty('background-color',bg,'important');
+ editor.contentEditable='true';editor.focus();const r=d.createRange();r.selectNodeContents(editor);w.getSelection().removeAllRanges();w.getSelection().addRange(r);
+ const bgs=[editor,editor.parentElement,editor.parentElement.parentElement].map(el=>w.getComputedStyle(el).backgroundColor); const data=new w.DataTransfer(),body='<p style="font-size:48pt"><strong>Fuerte</strong> <em>Cursiva</em> <a href="https://example.org/">Fuente</a></p>';
+ data.setData('text/html',source==='Word'?'<p class="MsoHeading1">Tema</p>'+body:'<b id="docs-internal-guid-test" style="font-weight:normal"><h1>Tema</h1>'+body+'</b>');
+ editor.dispatchEvent(new w.ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));
+ const title=[...canvas.querySelectorAll('h2')].find(el=>el.textContent==='Tema'),paragraph=title?.parentElement.nextElementSibling;
+ const style=el=>w.getComputedStyle(el),a=paragraph?.querySelector('a');
+ check(title&&style(title.firstChild).fontFamily.includes('Zilla')&&style(title.firstChild).fontSize==='30px'&&style(title.firstChild).color==='rgb(255, 89, 0)'&&paragraph.dataset.type==='parrafo_basico'&&a?.href==='https://example.org/'&&style(a).fontFamily.includes('Lato')&&style(a).fontSize==='14px'&&Number(style(paragraph.querySelector('strong')).fontWeight)>=600&&style(paragraph.querySelector('em')).fontStyle==='italic'&&style(a).textDecorationLine.includes('underline')&&(bg==='#ffffff'?style(a).color==='rgb(255, 89, 0)':style(a).color==='rgb(255, 255, 255)'&&style(a).fontWeight==='700'),source+' '+bg+' '+(a&&style(a).color)+' '+(a&&style(a).fontWeight)+' '+bgs);
+}
+}catch(e){result.textContent+='FAIL '+e.message}};
+</script>
